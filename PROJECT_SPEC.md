@@ -690,6 +690,18 @@ written here in the same sitting** — there is no other record of it.
 
 **App Store Connect / TestFlight**
 
+- **APP STORE LISTING SET UP AND BUILD 14 SUBMITTED FOR REVIEW,
+  2026-11-21**, by the owner in App Store Connect:
+  - Subtitle "Plan your financial picture".
+  - Categories: Finance (primary), Productivity (secondary).
+  - Age rating 4+. Price: free.
+  - Availability: 174 countries and regions, **China mainland
+    excluded**.
+  - **App Privacy published**: Email Address, Other Financial Info and
+    User ID collected, each used for App Functionality only. No
+    tracking.
+  - 1.0.0 (14) (see its entry below) submitted for App Review.
+
 - **OTA UPDATE 35, 2026-11-17, on build 13's runtime
   `78c21cd112c8724cfb309601209499bcef5c6f02`** (build 14's too). Update
   group `c0a1ecbb-7655-43d3-a593-4133ff95ee48`, iOS update `01a1eb43`,
@@ -3859,7 +3871,8 @@ owner submits):
   Plaid's end-user privacy policy.
 - A data-retention line: how long a disconnected item's row survives
   (proposal: deleted at disconnect, not tombstoned).
-- App Store Connect → App Privacy: **Financial Info → Other Financial
+- **DONE 2026-11-21** (published with the listing; see "App Store
+  Connect / TestFlight"). App Store Connect → App Privacy: **Financial Info → Other Financial
   Info** becomes collected, linked to the user, used for App
   Functionality only; **not** used for tracking. "Purchase History" and
   "Payment Info" stay NO — balance is neither.
