@@ -1,7 +1,8 @@
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import HorizonSlider from "./HorizonSlider.jsx";
 import { BUDGET_SECTIONS, computeBudgetLayout } from "../engine/budgetLayout.ts";
 import { todayISO } from "../engine/model.ts";
+import { moveForSlot, slotAt, slotLine } from "../engine/rowDrop.ts";
 
 // Every cell of the pinned first column wears this. Three things matter and
 // each was separately broken: it must be OPAQUE (a tinted row used
@@ -26,11 +27,80 @@ const money = (n) =>
   Math.abs(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 export default function BudgetView({ budget, settings, setSettings, trackerCategories = [], accountName = "Checking", onEditRow, onReorder, onReorderDrop, onOpenOnboarding }) {
-  // The ROW being dragged and the row it is over, by key — the item's id.
-  // Both were names, which is why a drag could not tell two items with
-  // the same name apart.
+  // The ROW being dragged, by key — the item's id. It was a name, which
+  // is why a drag could not tell two items with the same name apart.
+  // State only for the faded row; everything that changes WHILE the
+  // pointer moves lives in refs and is drawn straight onto the bar, so a
+  // drag never re-renders the grid (2026-11-22, "it isn't smooth").
   const [dragKey, setDragKey] = useState(null);
-  const [overKey, setOverKey] = useState(null);
+  // { key, keys, slot }: the dragged row, its group's keys in screen
+  // order, and the slot the bar is showing (null = no bar, no move).
+  const drag = useRef(null);
+  const cardRef = useRef(null);
+  const barRef = useRef(null);
+  const frame = useRef(0);
+
+  // THE BAR AND THE DROP ARE ONE ANSWER. See src/engine/rowDrop.ts. The
+  // pointer picks a slot among the group's rows, clamped to the group,
+  // so it can always reach the top and the bottom; the bar is drawn at
+  // that slot only when dropping there would move something.
+  function placeBar(y) {
+    const d = drag.current, card = cardRef.current, bar = barRef.current;
+    if (!d || !card || !bar) return;
+    const rows = d.keys
+      .map((k) => card.querySelector(`tr[data-row-key="${CSS.escape(k)}"]`))
+      .filter(Boolean)
+      .map((el) => el.getBoundingClientRect());
+    if (rows.length !== d.keys.length) { hideBar(); return; }
+    const slot = slotAt(rows, y);
+    if (!moveForSlot(d.keys, d.key, slot)) { hideBar(); return; }
+    d.slot = slot;
+    const at = slotLine(rows, slot) - card.getBoundingClientRect().top - 1;
+    bar.style.transform = `translateY(${at}px)`;
+    bar.style.opacity = "1";
+  }
+  function hideBar() {
+    if (drag.current) drag.current.slot = null;
+    if (barRef.current) barRef.current.style.opacity = "0";
+  }
+  function endDrag() {
+    cancelAnimationFrame(frame.current);
+    hideBar();
+    drag.current = null;
+    setDragKey(null);
+  }
+  // On the card, not the rows, so the gap above the first row, the
+  // section header, the totals below — anywhere on the grid — is a
+  // place to let go, and lands in the slot the bar shows.
+  const cardDragProps = onReorderDrop ? {
+    onDragEnter: (e) => { if (drag.current) e.preventDefault(); },
+    onDragOver: (e) => {
+      if (!drag.current) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      const y = e.clientY;
+      cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(() => placeBar(y));
+    },
+    onDragLeave: (e) => {
+      if (drag.current && !e.currentTarget.contains(e.relatedTarget)) {
+        cancelAnimationFrame(frame.current);
+        hideBar();
+      }
+    },
+    onDrop: (e) => {
+      const d = drag.current;
+      if (!d) return;
+      e.preventDefault();
+      // Settle the bar on this very position first, so the move is the
+      // one the bar is showing, not one a frame old.
+      cancelAnimationFrame(frame.current);
+      placeBar(e.clientY);
+      const move = d.slot == null ? null : moveForSlot(d.keys, d.key, d.slot);
+      endDrag();
+      if (move) onReorderDrop(d.keys, d.key, move.beforeId);
+    },
+  } : {};
 
   const horizonControl = settings && setSettings ? (
     <HorizonSlider
@@ -82,8 +152,8 @@ export default function BudgetView({ budget, settings, setSettings, trackerCateg
 
   // Per-row arrow (▲▼) + drag-and-drop wiring, scoped to exactly `rows` —
   // a drag can never be dropped into a different group (section, or Saving/
-  // Debt category cluster) because the drop handler only accepts a drag
-  // whose source is a member of its own `rows` list.
+  // Debt category cluster) because the slots it can land in are the gaps
+  // of its own `rows` list and nothing else.
   function rowMeta(rows) {
     const keys = rows.map((r) => r.key);
     return rows.map((row, i) => {
@@ -91,30 +161,14 @@ export default function BudgetView({ budget, settings, setSettings, trackerCateg
       const dragProps = onReorderDrop
         ? {
             draggable: true,
+            "data-row-key": key,
             onDragStart: (e) => {
               e.dataTransfer.effectAllowed = "move";
               e.dataTransfer.setData("text/plain", row.name);
+              drag.current = { key, keys, slot: null };
               setDragKey(key);
             },
-            onDragOver: (e) => {
-              if (dragKey && keys.includes(dragKey)) {
-                e.preventDefault();
-                if (overKey !== key) setOverKey(key);
-              }
-            },
-            onDragLeave: () => setOverKey((o) => (o === key ? null : o)),
-            onDrop: (e) => {
-              e.preventDefault();
-              const from = dragKey;
-              setDragKey(null);
-              setOverKey(null);
-              if (!from || from === key || !keys.includes(from)) return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              const dropAfter = e.clientY - rect.top > rect.height / 2;
-              const idx = keys.indexOf(key);
-              onReorderDrop(keys, from, dropAfter ? keys[idx + 1] ?? null : key);
-            },
-            onDragEnd: () => { setDragKey(null); setOverKey(null); },
+            onDragEnd: endDrag,
           }
         : undefined;
 
@@ -128,7 +182,6 @@ export default function BudgetView({ budget, settings, setSettings, trackerCateg
         down: onReorder && i < rows.length - 1 ? () => onReorder(key, keys[i + 1], keys) : null,
         dragProps,
         isDragging: dragKey === key,
-        isDragOver: overKey === key && dragKey !== key,
       };
     });
   }
@@ -139,19 +192,27 @@ export default function BudgetView({ budget, settings, setSettings, trackerCateg
     return (
       <>
         <SectionHeader label={sec.label} span={budget.length + 1} />
-        {rowMeta(rows).map(({ key, name, up, down, dragProps, isDragging, isDragOver }) => (
+        {rowMeta(rows).map(({ key, name, up, down, dragProps, isDragging }) => (
           <DataRow key={key} label={name} cols={budget}
             pick={(c) => c.expenseItems[key]?.val || 0} tone="expense" hideZero
             onLabelClick={editRow(key)} onMoveUp={up} onMoveDown={down}
-            dragProps={dragProps} isDragging={isDragging} isDragOver={isDragOver} />
+            dragProps={dragProps} isDragging={isDragging} />
         ))}
       </>
     );
   }
 
   return (
-    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-3 sm:p-4">
+    <div ref={cardRef} {...cardDragProps}
+      className="relative bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-3 sm:p-4">
       {horizonControl && <div className="mb-4">{horizonControl}</div>}
+      {/* THE DROP BAR. One element over the grid, moved with a transform,
+          so showing it never changes a row's height — the old bar was a
+          thicker top border, which nudged every row below it mid-drag. */}
+      {onReorderDrop && (
+        <div ref={barRef} aria-hidden data-drop-bar
+          className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 rounded-full bg-gray-900 dark:bg-white opacity-0 transition-[transform,opacity] duration-75 ease-out will-change-transform" />
+      )}
       {/* The scroller bleeds to the card's edges. When it carried the card's
           own padding, that padding stayed inside the scrollport and columns
           slid through the strip to the left of the pinned cell, which is
@@ -172,11 +233,11 @@ export default function BudgetView({ budget, settings, setSettings, trackerCateg
           <DataRow label="Starting point" cols={budget} pick={(c) => c.startingPoint} muted />
           <DataRow label="Take-home" cols={budget} pick={(c) => c.takeHome} tone="income" />
           <DataRow label={accountName} cols={budget} pick={(c) => c.tdChecking} tone="income" hideZero />
-          {rowMeta(otherIncome).map(({ key, name, up, down, dragProps, isDragging, isDragOver }) => (
+          {rowMeta(otherIncome).map(({ key, name, up, down, dragProps, isDragging }) => (
             <DataRow key={key} label={name} cols={budget} tone="income"
               pick={(c) => c.otherInItems?.[key]?.val || 0} hideZero
               onLabelClick={editRow(key)} onMoveUp={up} onMoveDown={down}
-              dragProps={dragProps} isDragging={isDragging} isDragOver={isDragOver} />
+              dragProps={dragProps} isDragging={isDragging} />
           ))}
           <TotalRow label="TOTAL IN" cols={budget} pick={(c) => c.totalIn} tone="income" fill="income" />
 
@@ -200,11 +261,11 @@ export default function BudgetView({ budget, settings, setSettings, trackerCateg
               <Fragment key={section.key}>
                 <SectionHeader label={section.label} span={budget.length + 1} />
                 {savingGroups.map((rows) =>
-                  rowMeta(rows).map(({ key, name, up, down, dragProps, isDragging, isDragOver }) => (
+                  rowMeta(rows).map(({ key, name, up, down, dragProps, isDragging }) => (
                     <DataRow key={key} label={name} cols={budget}
                       pick={(c) => c.expenseItems[key]?.val || 0} hideZero
                       onLabelClick={editRow(key)} onMoveUp={up} onMoveDown={down}
-                      dragProps={dragProps} isDragging={isDragging} isDragOver={isDragOver} />
+                      dragProps={dragProps} isDragging={isDragging} />
                   ))
                 )}
               </Fragment>
@@ -237,7 +298,7 @@ function SectionHeader({ label, span, tone }) {
 
 function DataRow({
   label, cols, pick, tone, muted, hideZero, onLabelClick, onMoveUp, onMoveDown,
-  dragProps, isDragging, isDragOver,
+  dragProps, isDragging,
 }) {
   const reorderable = onMoveUp !== undefined;
   const draggable = !!dragProps?.draggable;
@@ -246,7 +307,7 @@ function DataRow({
       {...dragProps}
       className={`border-b border-gray-100 dark:border-gray-800/50 group ${
         draggable ? "cursor-grab active:cursor-grabbing" : ""
-      } ${isDragging ? "opacity-30" : ""} ${isDragOver ? "border-t-2 border-t-gray-900 dark:border-t-white" : ""}`}
+      } ${isDragging ? "opacity-30" : ""}`}
     >
       <td className={`py-2 sm:py-1.5 pr-3 bg-white dark:bg-gray-900 whitespace-nowrap ${STICKY_COL}`}>
         <span className="inline-flex items-center gap-1">

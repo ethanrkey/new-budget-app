@@ -3998,6 +3998,64 @@ secret empty, `/item/remove` ok → toggle off → the plain `as of` bar
 and Update balance are back, with both pulled balances kept as
 ordinary history. One pull per open; the double pull is gone.
 
+### The Budget's row drag: the bar is where the row lands (2026-11-22, web) — FIXED the same day
+
+The owner's report, web only: a row could not be moved to the very top
+or the very bottom of its group, the drop bar did not always show where
+the row landed, and dragging was not smooth. iOS is untouched (it has
+no drag-to-reorder).
+
+**Why each happened.** The bar and the drop were two separate answers.
+The bar was a thicker TOP border on whichever row the pointer was over;
+the drop split that row at its middle. So in the lower half of any row
+the bar sat above it and the row landed below it. Only rows were drop
+targets, so letting go above the first row (the section header) or below
+the last (the next header or TOTAL OUT) did nothing. Most of the
+not-smooth came from that border: thickening a row's top pushed every row
+below it down mid-drag, which moved the rows under the pointer and
+re-targeted the drop. It also flickered, because `dragleave` fires every
+time the pointer crosses from one cell to the next. And every
+`dragover` set state, which re-rendered the whole grid.
+
+**Now there is one answer, in `src/engine/rowDrop.ts`.** A group of n
+rows has n + 1 slots: 0 above the first row, n below the last.
+`slotAt` picks the slot by how many row middles the pointer is below,
+clamped to the group, so anywhere above it means the top and anywhere
+below it means the bottom. `slotLine` is where the bar goes for that
+slot, and `moveForSlot` is the move. A slot either side of the dragged
+row would change nothing, so it gets no bar and no move.
+
+`BudgetView.jsx`:
+- The drop target is the whole Budget card, not the row. A drag still
+  can't leave its group (a section, or one Saving/Debt cluster), because
+  the only slots are that group's gaps.
+- The bar is a single absolutely positioned element moved with
+  `transform`, so it never changes a row's height.
+- Pointer moves update a ref and the bar's style once per animation
+  frame. Only the faded dragged row is React state, so a drag doesn't
+  re-render the grid.
+- On drop, the bar is first settled on that exact position, so the move
+  is the one the bar shows, not one a frame old.
+
+**Tests.** `tests/budget-drop.test.mjs`, in `npm test`, 23 checks:
+- the slot math;
+- an exhaustive check: groups of 1 to 6, every dragged row, every pointer
+  height, 4,032 drags, each landing between the two rows the bar was
+  drawn between through the real `reorderList`, with a bar shown exactly
+  when the order changes;
+- the first and last positions reached from beyond the group;
+- a render check: one hidden bar, a `data-row-key` on each draggable row,
+  the old border gone, and nothing draggable without `onReorderDrop`.
+
+Also checked once in headless Chrome against the fixture app (not kept
+as a script):
+- real Puppeteer drags moved the last bill to the very top, the first
+  to the very bottom, and a drop on the lower half of a row put it below
+  that row;
+- 66 in-page drags over the bills, from every row to heights from
+  above the group to well below it: every row landed with its edge on
+  the bar.
+
 ### "Someone else changed this" with nobody else there (2026-11-11, the owner's phone) — FIXED the same day
 
 Reported: November's actual for Electric (161.29) entered on the

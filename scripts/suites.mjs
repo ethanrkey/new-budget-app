@@ -34,4 +34,5 @@ export const SUITES = [
   "tests/web-forms.test.mjs",
   "tests/modal-lock.test.mjs",
   "tests/plaid-exchange.test.mjs",
+  "tests/budget-drop.test.mjs",
 ];
