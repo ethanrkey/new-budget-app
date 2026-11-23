@@ -38,8 +38,8 @@ export default function WipeData({ onWipe }) {
               This resets your account to brand new, here and in Supabase. There is no undo.
             </p>
             <ul className="text-sm text-gray-500 mb-4 list-disc pl-5 space-y-0.5">
-              <li>Every recurring rule, one-off and per-date edit</li>
-              <li>Your savings, investment and loan categories, and their terms</li>
+              <li>Every recurring rule, one-off, and per-date edit</li>
+              <li>Your savings, investment, and loan categories, and their terms</li>
               <li>Every balance you logged, every contribution, every monthly actual</li>
               <li>Your verified checking balance, back to $0.00</li>
             </ul>

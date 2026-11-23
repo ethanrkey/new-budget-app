@@ -251,7 +251,7 @@ export function Chrome({ session, children }: { session: Session; children: Reac
         // and the tab bar's own screenListeners in (tabs)/_layout.
         onPress={() => { feel.selection(); setScreen("settings"); }}
         accessibilityRole="button"
-        accessibilityLabel="Settings, about and export"
+        accessibilityLabel="Settings, about, and export"
         hitSlop={8}
       >
         <Text style={styles.fabGlyph}>⚙</Text>

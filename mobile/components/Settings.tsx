@@ -63,7 +63,7 @@ export default function Settings({
     feel.warning();
     return Alert.alert(
       "Wipe all data?",
-      "Every rule, one-off and per-date edit; your savings, investment and loan categories and their terms; every logged balance and contribution; and your verified checking balance, back to $0.00. Export a backup first — this cannot be undone.",
+      "Every rule, one-off, and per-date edit; your savings, investment, and loan categories and their terms; every logged balance and contribution; and your verified checking balance, back to $0.00. Export a backup first — this cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -162,7 +162,7 @@ export default function Settings({
         <View style={styles.card}>
           <Row
             label="Accounts you track"
-            sub="Savings, investments and loans — add, rename, reorder, or set a loan's terms."
+            sub="Savings, investments, and loans — add, rename, reorder, or set a loan's terms."
             onPress={onOpenCategories}
           />
           {/* The web has the same row, in its own Settings, for the

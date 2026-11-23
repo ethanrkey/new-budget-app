@@ -83,7 +83,7 @@ export default function Privacy() {
           <p>
             Connecting a bank is off unless you turn it on, and the app is complete without it. If you
             do connect, Key Budget reads the balance of the one checking account you pick. It never asks
-            for, receives or stores your transactions, and never your full account or routing number.
+            for, receives, or stores your transactions, and never your full account or routing number.
           </p>
           <p>
             Your bank login goes to Plaid and your bank, never to Key Budget. Plaid is the service that
@@ -109,7 +109,7 @@ export default function Privacy() {
           </p>
           <p>
             Disconnecting, in Settings, ends the connection at Plaid and deletes it here — the key, the
-            bank name and the account details — rather than keeping it as inactive. If Plaid can&apos;t be
+            bank name, and the account details — rather than keeping it as inactive. If Plaid can&apos;t be
             reached at that moment, the app keeps trying every hour until it can. Balances already pulled
             stay in your history, the same as ones you typed, and are deleted with your account like
             everything else. Deleting your account ends the connection at Plaid too.

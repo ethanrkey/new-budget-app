@@ -71,8 +71,8 @@ export default function DeleteAccount({ email, request, onRequest, onCancel }) {
             </p>
             <ul className="text-sm text-gray-500 mb-3 list-disc pl-5 space-y-0.5">
               <li>Your sign-in ({email})</li>
-              <li>Every recurring rule, one-off and per-date edit</li>
-              <li>Your savings, investment and loan categories, and their terms</li>
+              <li>Every recurring rule, one-off, and per-date edit</li>
+              <li>Your savings, investment, and loan categories, and their terms</li>
               <li>Every balance you logged, every contribution, every monthly actual</li>
               <li>Your verified checking balance and its whole history</li>
             </ul>

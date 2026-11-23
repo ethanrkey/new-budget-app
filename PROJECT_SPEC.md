@@ -3154,6 +3154,16 @@ trust it again. The web was already right: its scope control needs
    a real package name inside `mobile/package-lock.json`
    and would have broken the install. Generated files are out of scope, and
    a sweep like this gets read before it gets committed.
+1b. **The Oxford comma in all user-facing text**, web and iOS: a list of
+   three or more gets a comma before its "and" or "or" ("income, bills,
+   saving, and debt"). That covers screens, forms, setup, the tour, About,
+   the privacy and landing pages, and accessibility labels, which
+   VoiceOver reads aloud. Code and comments are out of scope. The owner's
+   rule, swept 2026-11-23: 14 lists in 10 files. A list whose last item
+   is itself a pair ("every logged balance and contribution") gets no
+   comma inside that pair. The sign-in emails' templates live in the
+   Supabase dashboard, not in this repo, so the sweep could not reach
+   them.
 
 2. **README.md stays current** for a public audience. Its screenshots are
    the SAME generated set the landing page uses (`public/screenshots/`,

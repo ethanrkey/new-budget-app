@@ -163,7 +163,7 @@ test("...but someone who SKIPPED setup still gets the tour when they finish it",
   // Settings has both.
   mockLoaded.state = { ...seen, settings: { ...seen.settings, hasSeenTour: false } };
   await mount();
-  await userEvent.press(await screen.findByLabelText("Settings, about and export"));
+  await userEvent.press(await screen.findByLabelText("Settings, about, and export"));
   await userEvent.press(await screen.findByLabelText("Set up your budget"));
 
   await finishSetup();
@@ -216,7 +216,7 @@ test("SIGNING OUT ENDS THIS DEVICE'S SESSION, not every session the user has", a
   supabase.auth.signOut.mockClear();
   mockLoaded.state = seen;
   await mount();
-  await userEvent.press(await screen.findByLabelText("Settings, about and export"));
+  await userEvent.press(await screen.findByLabelText("Settings, about, and export"));
   await userEvent.press(await screen.findByLabelText("Sign out"));
 
   expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
@@ -229,7 +229,7 @@ test("Settings starts the tour in one tap, without going through About", async (
   // rows now, and this is the half that was two taps away.
   mockLoaded.state = { ...seen, settings: { ...seen.settings, hasSeenTour: true } };
   await mount();
-  await userEvent.press(await screen.findByLabelText("Settings, about and export"));
+  await userEvent.press(await screen.findByLabelText("Settings, about, and export"));
   // The row is "Tour" since 2026-10-17; About's own button inside it
   // is still "Take the tour", which is a sentence rather than a label.
   await userEvent.press(await screen.findByLabelText("Tour"));
@@ -243,7 +243,7 @@ test("Settings starts the tour in one tap, without going through About", async (
 test("...and About is its own row, which does not start anything", async () => {
   mockLoaded.state = { ...seen, settings: { ...seen.settings, hasSeenTour: true } };
   await mount();
-  await userEvent.press(await screen.findByLabelText("Settings, about and export"));
+  await userEvent.press(await screen.findByLabelText("Settings, about, and export"));
   await userEvent.press(await screen.findByLabelText("About"));
 
   expect(await screen.findByText("How this app works")).toBeOnTheScreen();
@@ -262,7 +262,7 @@ test("...and NOT again when Setup is re-run from Settings", async () => {
   // returning account's rows say.
   mockLoaded.state = { ...seen, settings: { ...seen.settings, hasSeenTour: true } };
   await mount();
-  await userEvent.press(await screen.findByLabelText("Settings, about and export"));
+  await userEvent.press(await screen.findByLabelText("Settings, about, and export"));
   await userEvent.press(await screen.findByLabelText("Set up your budget"));
 
   await finishSetup();
@@ -277,7 +277,7 @@ test("...and NOT again when Setup is re-run from Settings", async () => {
 // ---- the one thing about sign-in that can fail quietly ----------------
 
 async function openSettings() {
-  await userEvent.press(screen.getByLabelText("Settings, about and export"));
+  await userEvent.press(screen.getByLabelText("Settings, about, and export"));
   return screen.findByText("Signed in as");
 }
 
@@ -317,7 +317,7 @@ test("the settings button ticks like a tab, because it is one", async () => {
   await mount();
   haptics.calls.length = 0;
 
-  await userEvent.press(screen.getByLabelText("Settings, about and export"));
+  await userEvent.press(screen.getByLabelText("Settings, about, and export"));
   // Nothing is ever ONLY a haptic: the screen it opens is the thing
   // you can see, and this is confirmation of it.
   expect(await screen.findByText("Settings")).toBeOnTheScreen();

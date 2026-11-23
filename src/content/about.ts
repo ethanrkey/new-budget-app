@@ -220,7 +220,7 @@ export const ABOUT_SECTIONS: AboutSection[] = [
         ["Categories", "The manager described above."],
         ["Account", "Who you're signed in as, how you signed in, and when you joined — plus Sign out. Signing out leaves your data on the server, tied to your account."],
         ["Delete my account", "Schedules your whole account for deletion in 7 days — the sign-in, every rule, every logged balance. You can cancel any time before then from the same place. After that it's gone and there's no backup to restore from."],
-        ["Wipe data", "Resets your account to brand new — every rule, category, logged balance and contribution, and your verified balance back to $0.00 — behind a full confirmation that lists it all. You'll get the welcome wizard again afterwards. Export a backup first."],
+        ["Wipe data", "Resets your account to brand new — every rule, category, logged balance, and contribution, and your verified balance back to $0.00 — behind a full confirmation that lists it all. You'll get the welcome wizard again afterwards. Export a backup first."],
       ]],
     ],
   },

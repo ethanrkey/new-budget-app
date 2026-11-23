@@ -73,7 +73,7 @@ export default function Categories({ onClose }: { onClose: () => void }) {
 
       <ScrollView contentContainerStyle={styles.list}>
         <Text style={styles.lede}>
-          Your savings, investments and loans — the things the Dashboard counts. Transactions you tag
+          Your savings, investments, and loans — the things the Dashboard counts. Transactions you tag
           with one keep their history even if you delete it here.
         </Text>
 
@@ -124,7 +124,7 @@ export default function Categories({ onClose }: { onClose: () => void }) {
 
         {rows.length === 0 && (
           <Text style={styles.empty}>
-            Nothing tracked yet. Add a savings account, an investment or a loan and it appears on the
+            Nothing tracked yet. Add a savings account, an investment, or a loan and it appears on the
             Dashboard.
           </Text>
         )}

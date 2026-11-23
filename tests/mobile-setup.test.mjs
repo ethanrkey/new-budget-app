@@ -306,7 +306,7 @@ eq("the Spending card", stopFor("spending").body,
 // than projected, which is the one claim on the card that is about
 // trust rather than about layout.
 eq("the Dashboard card", stopFor("dashboard").body,
-  "Everything you have and everything you owe: checking, savings, investments and debt. "
+  "Everything you have and everything you owe: checking, savings, investments, and debt. "
   + "Nothing here is projected \u2014 it's what's true today, built only from balances you've logged. "
   + "Log them again whenever and over time the Dashboard screen will show you how these balances "
   + "have been trending.");
