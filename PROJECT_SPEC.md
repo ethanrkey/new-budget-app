@@ -690,6 +690,14 @@ written here in the same sitting** — there is no other record of it.
 
 **App Store Connect / TestFlight**
 
+- **OTA UPDATE 36, 2026-11-23, on build 13's runtime
+  `78c21cd112c8724cfb309601209499bcef5c6f02`** (build 14's too). Update
+  group `920c076a-159a-4e61-82a8-e4245e744c5b`, iOS update `01a20985`,
+  commit `00e9c2f`. Published through `mobile/scripts/ota.mjs`, run from
+  `mobile/`, after CI passed on that commit. The Oxford comma in iOS copy
+  (Settings, Accounts you track, the wipe alert, the tour, About, and the
+  Settings button's VoiceOver label). See maintenance rule 1b.
+
 - **APP STORE LISTING SET UP AND BUILD 14 SUBMITTED FOR REVIEW,
   2026-11-21**, by the owner in App Store Connect:
   - Subtitle "Plan your financial picture".
