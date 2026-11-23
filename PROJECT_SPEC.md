@@ -3998,6 +3998,89 @@ secret empty, `/item/remove` ok → toggle off → the plain `as of` bar
 and Update balance are back, with both pulled balances kept as
 ordinary history. One pull per open; the double pull is gone.
 
+### Sign-in tokens left in the address bar (2026-11-23, web) — FIXED the same day, and the web moved to PKCE
+
+The owner's report: after Google sign-in, the bar stayed on
+`keybudget.app/app#access_token=...&refresh_token=...`, where
+`detectSessionInUrl: true` should have cleaned it up. The app's own
+code never touches the URL (`main.jsx` only redirects `/` in
+standalone mode), so it was supabase-js 2.115 itself. Both causes were
+reproduced in headless Chrome:
+
+1. **Success cleans up badly.** `_getSessionFromURL` clears the tokens
+   with `window.location.hash = ''`. That leaves `/app#`, and
+   assigning the hash PUSHES a history entry. The token URL then sits
+   one Back press away and in the address bar's suggestions.
+2. **Failure doesn't clean up at all.** The hash is cleared only after
+   a successful `/auth/v1/user` check. On any error the URL is left as
+   it was: an expired token, a network failure, or the token URL
+   reopened later from those suggestions with its access token
+   expired. With `type=bearer` and a 403 from `/user`, the full token
+   string stayed in the bar.
+
+**The fix, two parts:**
+
+- **PKCE** (`flowType: "pkce"` in `src/supabase.js`). Google and the
+  email link now come back as `/app?code=...`. The code is one-use and
+  worthless without the verifier this browser stored when sign-in
+  began. The client trades it for the session and removes it with
+  `replaceState`. Tokens never appear in a URL. Nothing in the Supabase
+  dashboard changes: the redirect URL is still `/app`, and the email
+  templates' `{{ .ConfirmationURL }}` handles PKCE.
+- **A cleanup for every outcome** (`src/authUrl.ts`, wired in
+  `src/supabase.js` as `landing`). Once the client has read the URL,
+  every sign-in parameter is removed with `replaceState`, so nothing is
+  added to history. That covers implicit tokens, the PKCE `code` and
+  `sb_flow_id`, and `error`, `error_code` and `error_description` in
+  either the query or the fragment. It runs whether the sign-in
+  worked or not. The URL is read before the client is created, because
+  the client starts reading it on construction. Other query parameters
+  and fragments are left alone.
+
+**One behavior change, on purpose.** An email sign-in link opened in a
+DIFFERENT browser no longer signs in, because that browser has no
+verifier. Before, it signed in whichever browser the mail app picked,
+which is the case the 6-digit code exists for (see SignIn.jsx). The
+sign-in screen now says so: "That sign-in link didn't finish in this
+browser. Try again here, or enter the 6-digit code from the same
+email." A sign-in that came back with an error says "Sign-in didn't
+finish. Please try again." Before, a failed return showed a silent
+sign-in page. An old implicit token URL is refused by the PKCE client,
+cleaned, and gets the same message. It does not sign in.
+
+iOS is untouched: `mobile/lib/supabase.ts` has its own client, with
+`detectSessionInUrl: false`.
+
+**Tests:**
+- `tests/auth-url.test.mjs`, in `npm test`, 25 checks:
+  - what counts as a sign-in result;
+  - what is removed and what is kept;
+  - the error text;
+  - the messages;
+  - that the client uses PKCE, reads the URL before it is created, and
+    cleans with `replaceState`, never by assigning the hash.
+- `scripts/drive_auth_url.mjs`, run by hand like the other drives:
+  real Chrome, Supabase faked at the network, a fresh profile per
+  case, 21 checks:
+  - a PKCE code is exchanged, the bar is `/app`, and history does not
+    grow;
+  - an old token URL is cleaned without a history entry and does not
+    sign in;
+  - a code with no verifier is cleaned, never exchanged, and gets the
+    6-digit-code message;
+  - a refused code is cleaned;
+  - errors in the query and in the fragment are cleaned;
+  - unrelated parameters stay;
+  - pressing Google sends `code_challenge` with `S256`, still to `/app`.
+
+  Against the old code, 14 of the 21 fail.
+
+**Not fixable from here:** token URLs from before this fix are still in
+the browser history of anyone who signed in with Google on the web.
+Deleting the `keybudget.app/app#access_token=` entries from browser
+history removes them. Signing out of the web app ends that session, so
+the refresh token in such a URL stops working.
+
 ### The Budget's row drag: the bar is where the row lands (2026-11-22, web) — FIXED the same day
 
 The owner's report, web only: a row could not be moved to the very top

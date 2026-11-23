@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { signInWithGoogle, signInWithMagicLink, verifyEmailCode } from "../auth.js";
+import { landing } from "../supabase.js";
 import {
   CODE_LENGTH, codeReady, isPlausibleEmail, normalizeCode, normalizeEmail,
   resendIn, sendFailureMessage, verifyFailureMessage,
@@ -36,6 +37,14 @@ export default function SignIn({ expired = false }) {
   // per distinct code and never again for the same one, so a rejected
   // code is not re-sent forever while the user looks at it.
   const attempted = useRef(null);
+
+  // A sign-in that came back to the address bar and did not finish here
+  // (see src/authUrl.ts) says so, instead of leaving a silent sign-in page.
+  useEffect(() => {
+    let live = true;
+    landing.then((problem) => { if (live && problem) setError(problem); });
+    return () => { live = false; };
+  }, []);
 
   // A countdown rather than a dead button: the one-per-minute limit is
   // Supabase's, and a control that does nothing for a reason it will
