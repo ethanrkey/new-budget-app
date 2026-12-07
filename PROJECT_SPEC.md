@@ -690,6 +690,14 @@ written here in the same sitting** — there is no other record of it.
 
 **App Store Connect / TestFlight**
 
+- **OTA UPDATE 39, 2026-12-06, on build 13's runtime
+  `78c21cd112c8724cfb309601209499bcef5c6f02`** (build 14's too). Update
+  group `f91e5963-ec2b-4f23-974d-9918f6e0ebef`, iOS update `01a24e26`,
+  commit `be0d416`. Published through `mobile/scripts/ota.mjs`, run from
+  `mobile/`, after CI passed on that commit. Planned spending: a hold
+  opens the card at the tick, with the finger still down, instead of on
+  release. See "THE RELEASE TRAP (OTA 39)" under the Ledger.
+
 - **OTA UPDATE 38, 2026-12-06, on build 13's runtime
   `78c21cd112c8724cfb309601209499bcef5c6f02`** (build 14's too). Update
   group `de4539dd-bf0e-4bdf-8266-38751cb48036`, iOS update `01a24e1d`,
