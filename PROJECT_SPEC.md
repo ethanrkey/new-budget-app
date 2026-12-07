@@ -2732,6 +2732,36 @@ fifth tab never needs a migration.
   and it never touches `monthlyActuals` or any logged value. An actual-
   spending breakdown belongs on the Spending tab and is a different chart.
 
+  **On iOS it opens and closes, it does not pop (2026-12-06, the owner's
+  report: "too abrupt"; PHONE ONLY, the web is unchanged).** The body
+  used to mount and unmount in one frame, so the card and every Ledger
+  row under it jumped by the body's whole height.
+  `mobile/components/SpendingMix.tsx` now:
+  - measures the body once it is mounted and eases a clip's height
+    between 0 and that measurement (open 280ms, ease-out; close 220ms,
+    ease-in-out), so the rows below slide;
+  - fades the body with the height;
+  - turns the chevron 180° instead of swapping glyphs;
+  - eases height changes inside the open card too, such as opening Other
+    (220ms);
+  - keeps the body mounted until it has finished closing, then unmounts
+    it, hidden from VoiceOver and taps from the moment it starts to
+    close.
+
+  It uses core `Animated` (JS-driven, like CalendarView's month slide),
+  not Reanimated, so nothing new is needed in the native build. Reduce
+  Motion skips the animation. The header is a button with
+  `accessibilityState.expanded`.
+  - **Tests:** `mobile/__tests__/spending-mix.test.tsx`, 6 tests, all
+    failing on the old card: closed means no body; opening is partial
+    at 100ms and full after; closing shrinks before unmounting; reopening
+    mid-close turns around; Other eases; Reduce Motion opens at once.
+  - **Checked by rendering:** the card went through react-native-web in
+    Chrome at 375pt (a scratch harness, not in the repo), sampled every
+    frame. The first Ledger row moved down in one direction with no
+    jumps, over ~280ms opening, ~220ms for Other, and ~220ms closing,
+    and the opacity followed. Not checked on a device.
+
   **The fixed buckets always break out by item; tracker categories never
   do.** These are not two kinds of the same thing. A tracker category is a
   bucket the user created and named deliberately, so grouping by it is the

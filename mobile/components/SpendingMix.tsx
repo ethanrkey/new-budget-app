@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions,
+  type LayoutChangeEvent,
+} from "react-native";
 import { HBar } from "../lib/charts";
 import { T, money } from "../lib/theme";
 import { sliceFill, DEGRADED_SOLID } from "../../src/engine/palette.ts";
@@ -15,10 +18,95 @@ import { SPENDING_COPY as COPY } from "../../src/content/spending.ts";
 //   - the bar expands rows in place
 //   - open replaces the Other row rather than nesting under it
 
+// THE CARD OPENS AND CLOSES, it does not pop (2026-12-06, the owner's
+// report: "too abrupt"). The body used to mount and unmount in one
+// frame, so the card and every Ledger row under it jumped by its whole
+// height. Now:
+//   - the body is measured once it mounts and its height eases between
+//     0 and that measurement, so the rows below slide instead of jump;
+//   - it fades with the height, and the chevron turns rather than
+//     swapping glyphs;
+//   - opening "Other" changes the measured height, and that eases too;
+//   - closing keeps the body mounted until it has finished shrinking,
+//     then unmounts it, so a closed card costs nothing and VoiceOver
+//     cannot reach rows nobody can see.
+// Core Animated, not Reanimated: height is a layout property, and the
+// JS-driven timing here is the same one CalendarView uses for its month
+// slide, so nothing new has to exist in the native build.
+// Reduce Motion skips the animation entirely.
+const OPEN_MS = 280;
+const CLOSE_MS = 220;
+const RESIZE_MS = 220;
+const EASE_OPEN = Easing.out(Easing.cubic);
+const EASE_CLOSE = Easing.inOut(Easing.cubic);
+
+function useReduceMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { if (live) setReduce(!!v); }).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.("reduceMotionChanged", (v: boolean) => setReduce(!!v));
+    return () => { live = false; sub?.remove?.(); };
+  }, []);
+  return reduce;
+}
+
 export default function SpendingMix({ mix }: { mix: Mix }) {
   const { width } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [otherOpen, setOtherOpen] = useState(false);
+  // Mounted while open AND while it is still closing.
+  const [mounted, setMounted] = useState(false);
+  const reduce = useReduceMotion();
+
+  // 0 = closed, 1 = open. The clip's height is this times the measured body height.
+  const progress = useRef(new Animated.Value(0)).current;
+  const bodyH = useRef(new Animated.Value(0)).current;
+  const measured = useRef(0);
+  const wantOpen = useRef(false);
+
+  function run(toOpen: boolean) {
+    Animated.timing(progress, {
+      toValue: toOpen ? 1 : 0,
+      duration: reduce ? 0 : toOpen ? OPEN_MS : CLOSE_MS,
+      easing: toOpen ? EASE_OPEN : EASE_CLOSE,
+      useNativeDriver: false,
+    }).start(({ finished }) => {
+      if (finished && !toOpen && !wantOpen.current) {
+        measured.current = 0;
+        setMounted(false);
+      }
+    });
+  }
+
+  function toggle() {
+    const next = !open;
+    wantOpen.current = next;
+    setOpen(next);
+    if (!next) { run(false); return; }
+    // Reopened while still closing: the body is there and measured.
+    if (mounted && measured.current > 0) run(true);
+    else setMounted(true); // opens from onLayout, once there is a height
+  }
+
+  function onBodyLayout(e: LayoutChangeEvent) {
+    const h = e.nativeEvent.layout.height;
+    const first = measured.current === 0;
+    if (Math.abs(h - measured.current) < 0.5) return;
+    measured.current = h;
+    if (first) {
+      bodyH.setValue(h);
+      if (wantOpen.current) run(true);
+      return;
+    }
+    Animated.timing(bodyH, {
+      toValue: h, duration: reduce ? 0 : RESIZE_MS, easing: EASE_OPEN, useNativeDriver: false,
+    }).start();
+  }
+
+  const clipHeight = Animated.multiply(progress, bodyH);
+  const fade = progress.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0.6, 1] });
+  const turn = progress.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] });
 
   // The account's own hue, one color for every loan, slate for spending,
   // gray for Other — from the same function the web calls, so the two
@@ -34,14 +122,27 @@ export default function SpendingMix({ mix }: { mix: Mix }) {
 
   return (
     <View style={styles.panel}>
-      <Pressable style={styles.head} onPress={() => setOpen((v) => !v)}>
+      <Pressable
+        style={styles.head}
+        onPress={toggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        testID="spending-mix-head"
+      >
         <Text style={styles.headLabel}>Planned spending</Text>
         <Text style={styles.headTotal}>{money(mix.total)}</Text>
-        <Text style={styles.chev}>{open ? "⌃" : "⌄"}</Text>
+        <Animated.Text style={[styles.chev, { transform: [{ rotate: turn }] }]}>⌄</Animated.Text>
       </Pressable>
 
-      {open && (
-        <View style={styles.body}>
+      {mounted && (
+        <Animated.View
+          style={[styles.clip, { height: clipHeight, opacity: fade }]}
+          pointerEvents={open ? "auto" : "none"}
+          accessibilityElementsHidden={!open}
+          importantForAccessibility={open ? "auto" : "no-hide-descendants"}
+          testID="spending-mix-body"
+        >
+        <View style={styles.body} onLayout={onBodyLayout}>
           <Text style={styles.caption}>{COPY.caption(fmtDate(mix.from), fmtDate(mix.to))}</Text>
 
           {empty ? (
@@ -67,6 +168,7 @@ export default function SpendingMix({ mix }: { mix: Mix }) {
             </>
           )}
         </View>
+        </Animated.View>
       )}
     </View>
   );
@@ -104,7 +206,11 @@ const styles = StyleSheet.create({
   headLabel: { color: T.faint, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.6 },
   headTotal: { color: T.dim, fontSize: 12, flex: 1 },
   chev: { color: T.faint, fontSize: 14 },
-  body: { paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
+  // The body sits on top of a clip that grows; positioned absolutely so
+  // it lays out at its natural height whatever the clip's is, which is
+  // what gets measured.
+  clip: { overflow: "hidden" },
+  body: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
   caption: { color: T.faint, fontSize: 11, lineHeight: 15 },
   empty: { color: T.faint, textAlign: "center", paddingVertical: 14 },
   rowWrap: { gap: 3, paddingVertical: 3 },
