@@ -690,6 +690,14 @@ written here in the same sitting** — there is no other record of it.
 
 **App Store Connect / TestFlight**
 
+- **OTA UPDATE 38, 2026-12-06, on build 13's runtime
+  `78c21cd112c8724cfb309601209499bcef5c6f02`** (build 14's too). Update
+  group `de4539dd-bf0e-4bdf-8266-38751cb48036`, iOS update `01a24e1d`,
+  commit `5389a02`. Published through `mobile/scripts/ota.mjs`, run from
+  `mobile/`, after CI passed on that commit. Planned spending: press and
+  hold to open, with a squeeze and a tick, and folding Other scrolls the
+  card back into view. See "Two more on iOS, same day" under the Ledger.
+
 - **OTA UPDATE 37, 2026-12-06, on build 13's runtime
   `78c21cd112c8724cfb309601209499bcef5c6f02`** (build 14's too). Update
   group `651d9d35-d3b5-4af3-a16b-b86adfca1fa0`, iOS update `01a24e0b`,
