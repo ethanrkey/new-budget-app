@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import * as feel from "../lib/haptics";
 import { AccessibilityInfo, StyleSheet } from "react-native";
 import SpendingMix from "../components/SpendingMix";
 
@@ -124,4 +125,91 @@ test("with Reduce Motion on, it opens at once", async () => {
   await layout();
   await settle(20);
   expect(heightOf()).toBeCloseTo(BODY_H, 0);
+});
+
+// PRESS AND HOLD TO OPEN, and FOLDING OTHER SCROLLS BACK (2026-12-06).
+
+const head = () => screen.getByTestId("spending-mix-head");
+const isOpen = () => head().props.accessibilityState.expanded;
+
+test("holding the closed card ticks once when it goes through, and opens on release", async () => {
+  const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
+  await render(<SpendingMix mix={mix} />);
+  await act(async () => { fireEvent(head(), "pressIn"); });
+  await settle(200);
+  expect(tick).not.toHaveBeenCalled();
+  await act(async () => { fireEvent(head(), "longPress"); });
+  expect(tick).toHaveBeenCalledTimes(1);
+  // Not yet: it opens on release, not when it goes through.
+  expect(isOpen()).toBe(false);
+  await act(async () => { fireEvent(head(), "pressOut"); });
+  expect(isOpen()).toBe(true);
+  await layout();
+  await settle(500);
+  expect(heightOf()).toBeCloseTo(BODY_H, 0);
+});
+
+test("the real gesture: a long press through Pressable opens it, once", async () => {
+  const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
+  const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+  await render(<SpendingMix mix={mix} />);
+  await user.longPress(head(), { duration: 600 });
+  expect(tick).toHaveBeenCalledTimes(1);
+  expect(isOpen()).toBe(true);
+});
+
+test("a quick tap still opens it, with no tick", async () => {
+  const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
+  const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+  await render(<SpendingMix mix={mix} />);
+  await user.press(head());
+  expect(isOpen()).toBe(true);
+  expect(tick).not.toHaveBeenCalled();
+});
+
+test("a press that is let go of without going through does not open it twice or tick", async () => {
+  const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
+  await render(<SpendingMix mix={mix} />);
+  // A press the list canceled (it became a scroll): in, then out, no press.
+  await act(async () => { fireEvent(head(), "pressIn"); });
+  await settle(150);
+  await act(async () => { fireEvent(head(), "pressOut"); });
+  expect(isOpen()).toBe(false);
+  expect(tick).not.toHaveBeenCalled();
+});
+
+test("an open card has no hold: it closes on a long press exactly as on a tap", async () => {
+  const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
+  const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+  await render(<SpendingMix mix={mix} />);
+  await user.press(head());
+  await layout();
+  await settle(500);
+  expect(head().props.onLongPress).toBeUndefined();
+  await user.longPress(head(), { duration: 600 });
+  expect(isOpen()).toBe(false);
+  expect(tick).not.toHaveBeenCalled();
+});
+
+test("folding Other tells the Ledger how much the card is about to shrink", async () => {
+  const onFoldOther = jest.fn();
+  const withOther = {
+    ...mix,
+    slices: [...mix.slices, { ...slice("other", "Other", 50, 2), bucket: "other", children: [slice("gym", "Gym", 50, 2)] }],
+  };
+  await render(<SpendingMix mix={withOther} onFoldOther={onFoldOther} />);
+  await press();
+  await layout();
+  await settle(500);
+  await act(async () => { fireEvent.press(screen.getByText("Other")); });
+  await layout(BODY_H + 120);
+  await settle(400);
+  // Opening Other is not a fold.
+  expect(onFoldOther).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.press(screen.getByText("⌃ Fold back into Other")); });
+  await layout(BODY_H);
+  expect(onFoldOther).toHaveBeenCalledTimes(1);
+  expect(onFoldOther.mock.calls[0][1]).toBe(120);
+  // The card itself, so the Ledger can measure where it is.
+  expect(onFoldOther.mock.calls[0][0]).toBeTruthy();
 });

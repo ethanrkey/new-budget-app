@@ -2770,6 +2770,47 @@ fifth tab never needs a migration.
     jumps, over ~280ms opening, ~220ms for Other, and ~220ms closing,
     and the opacity followed. Not checked on a device.
 
+  **Two more on iOS, same day (the owner's request after OTA 37; web
+  unchanged).**
+  1. **Press and hold to open.** On the CLOSED card a press squeezes the
+     card in as it is held, slowly at first (ease-in) so a touch that
+     becomes a scroll barely moves it. At 400ms (`HOLD_MS`) it is at 3.5%
+     and "goes through": one `feel.selection()` tick, and releasing then
+     opens it, springing back out as it does. A quick tap still opens it
+     with no tick. A press the list cancels for a scroll springs back
+     unopened. An open card has no long-press handler at all, so any
+     press closes it exactly as before. The squeeze is a transform on the
+     native driver, on the panel, separate from the clip's JS-driven
+     height. Reduce Motion skips the squeeze.
+  2. **Folding Other scrolls back.** Folding shortened the card by Other's
+     rows while the list kept its offset, so the page was left deep in
+     the Ledger. Now the card tells the Ledger (`onFoldOther`) how much
+     it is about to shrink, at the moment the fold's new height is
+     measured. The Ledger measures the card and scrolls so the whole
+     folded card is in view, while it shrinks. It uses
+     `revealIfHidden` in `src/shared/reveal.ts`: the calendar's rule
+     (lowest position that shows the whole card, top first if it is too
+     tall), but nothing moves when the folded card is already wholly
+     visible. Both lists track their offset for it: the list view gained
+     a ref and `onScroll`.
+
+  - **Tests:** six more in `mobile/__tests__/spending-mix.test.tsx`:
+    - a hold ticks once at go-through and opens on release, not before;
+    - the real Pressable long press opens it once;
+    - a quick tap opens with no tick;
+    - a canceled press neither opens nor ticks;
+    - an open card has no hold and closes on a long press;
+    - folding Other reports the shrink, and opening Other doesn't.
+
+    Five `revealIfHidden` checks were added to `tests/calendar.test.mjs`.
+  - **Checked by rendering** in the react-native-web harness: held for
+    700ms, the card squeezed from about 120ms, reached 0.965 at about
+    480ms, held there, opened on release, and sprang back to 1.0. Folded
+    with the page scrolled to 482 (the fold button at the top of the
+    screen), the page came back to 0 with the whole card in view. Folded
+    in plain view, nothing moved. The haptic is not observable there,
+    and none of this has been checked on a device.
+
   **The fixed buckets always break out by item; tracker categories never
   do.** These are not two kinds of the same thing. A tracker category is a
   bucket the user created and named deliberately, so grouping by it is the

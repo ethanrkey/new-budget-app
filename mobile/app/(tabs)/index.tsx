@@ -14,7 +14,7 @@ import TransactionSheet, { type SheetMode } from "../../components/TransactionSh
 import FirstRun from "../../components/FirstRun";
 import { T, money } from "../../lib/theme";
 import { useTabScrollInset } from "../../lib/tabInset";
-import { revealTarget } from "../../../src/shared/reveal.ts";
+import { revealIfHidden, revealTarget } from "../../../src/shared/reveal.ts";
 import { computeLedger, groupByMonth, computeSpendingByCategory } from "../../../src/engine/compute.ts";
 import { ledgerHorizonOf } from "../../../src/engine/model.ts";
 import { showFirstRun } from "../../lib/firstRun";
@@ -93,9 +93,31 @@ export default function LedgerScreen() {
     });
   }, [tabInset]);
   useEffect(() => () => { if (settle.current) clearInterval(settle.current); }, []);
+  // FOLDING OTHER BRINGS THE CARD BACK (2026-12-06). Folding Other on
+  // the Planned spending card shortens the card by however many rows
+  // Other had, and the list kept its offset, so the page was left far
+  // below the card. The card says how much it is about to shrink; the
+  // list scrolls so the whole card, at its folded height, is in view.
+  // Nothing moves if it already is. Either list, whichever is showing.
+  const listRef = useRef<SectionList<any>>(null);
+  const listOffset = useRef(0);
+  const calendarRef = useRef(false);
+  const revealMix = useCallback((card: View, shrinkBy: number) => {
+    const ref = calendarRef.current ? calListRef : listRef;
+    const off = calendarRef.current ? calOffset : listOffset;
+    wrapRef.current?.measureInWindow((_x, wy, _w, wh) => {
+      card.measureInWindow((_cx, cy, _cw, ch) => {
+        const to = revealIfHidden(off.current, { top: cy, bottom: cy + ch - shrinkBy }, { top: wy, bottom: wy + wh - tabInset });
+        if (to != null && Math.abs(to - off.current) >= 1) {
+          ref.current?.getScrollResponder()?.scrollTo({ y: to, animated: true });
+        }
+      });
+    });
+  }, [tabInset]);
   const [horizon, setHorizon] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [calendar, setCalendar] = useState(false);
+  calendarRef.current = calendar;
   // Which row was tapped, as its LEDGER ROW ID ("<itemId>@<date>") — the
   // date half is what makes "just this date" possible, so it is carried
   // whole and only split by the named helpers in lib/edit.
@@ -277,7 +299,7 @@ export default function LedgerScreen() {
           <Text style={[styles.endingValue, ending < 0 && { color: T.expense }]}>{money(ending)}</Text>
         </Text>
       )}
-      <SpendingMix mix={mix} />
+      <SpendingMix mix={mix} onFoldOther={revealMix} />
     </>
   );
 
@@ -312,6 +334,9 @@ export default function LedgerScreen() {
         />
       ) : (
         <SectionList
+          ref={listRef}
+          onScroll={(e) => { listOffset.current = e.nativeEvent.contentOffset.y; }}
+          scrollEventThrottle={16}
           sections={sections}
           keyExtractor={(r) => r.id}
           stickySectionHeadersEnabled

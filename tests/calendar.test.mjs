@@ -21,7 +21,7 @@ import {
   cellAmountCompact, cellAmountFull, cellBalancePhone, netAmountCompact, netAmountFull,
   netTone, rowTone, rowSign, isOverdrawn,
 } from "../src/engine/calendar.ts";
-import { revealTarget } from "../src/shared/reveal.ts";
+import { revealIfHidden, revealTarget } from "../src/shared/reveal.ts";
 import { CALENDAR_COPY } from "../src/content/calendar.ts";
 
 let failures = 0, checks = 0;
@@ -488,6 +488,28 @@ console.log("\n== reveal the day card ==");
   eq("a card taller than the view brings its TOP in, not its bottom",
     revealTarget(0, { top: 500, bottom: 1300 }, view), 400);
   eq("...from either side", revealTarget(900, { top: -200, bottom: 600 }, view), 600);
+}
+
+// ---- 2026-12-06: folding Other brings the Planned spending card back --
+// iOS. Folding shrinks the card; the page should show the whole folded
+// card, and stay put if it already does.
+console.log("\n== reveal the folded Planned spending card ==");
+{
+  const view = { top: 100, bottom: 700 };
+  eq("a folded card already in view moves nothing",
+    revealIfHidden(0, { top: 180, bottom: 420 }, view), null);
+  // Scrolled 900 down into Other's rows; the card's top is far above
+  // the view. It comes back to the lowest spot showing all of it.
+  eq("scrolled far past it, the page comes back to the whole card",
+    revealIfHidden(900, { top: -720, bottom: -480 }, view), 0);
+  eq("its bottom under the tab bar: just enough to show it",
+    revealIfHidden(0, { top: 500, bottom: 760 }, view), 60);
+  // The same rule as the day card: the lowest position showing all of
+  // it, which for a card this near the top of the page is the top.
+  eq("half above the view: the page goes up until all of it shows",
+    revealIfHidden(400, { top: 40, bottom: 300 }, view), 0);
+  eq("a folded card still taller than the view: its top comes in",
+    revealIfHidden(900, { top: -300, bottom: 600 }, view), 500);
 }
 
 if (checks < 20) {

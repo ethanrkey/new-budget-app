@@ -4,6 +4,7 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import { HBar } from "../lib/charts";
+import * as feel from "../lib/haptics";
 import { T, money } from "../lib/theme";
 import { sliceFill, DEGRADED_SOLID } from "../../src/engine/palette.ts";
 import type { SpendingMix as Mix, SpendingSlice } from "../../src/engine/types.ts";
@@ -51,7 +52,27 @@ function useReduceMotion() {
   return reduce;
 }
 
-export default function SpendingMix({ mix }: { mix: Mix }) {
+// PRESS AND HOLD TO OPEN (2026-12-06, the owner's request). On the
+// CLOSED card a press squeezes the card in for as long as it is held,
+// slowly at first so a touch that becomes a scroll barely moves it. At
+// HOLD_MS it "goes through": one selection tick, and releasing then
+// opens it. A quick tap still opens it as before. An open card does not
+// squeeze, and closing is the plain tap it was. A press that turns into
+// a scroll is canceled by the list and the card springs back unopened.
+// The squeeze is a transform, so it runs on the native driver and never
+// touches the height animation, which lives on a different view.
+const HOLD_MS = 400;
+const SQUEEZE = 0.035;
+
+export default function SpendingMix({ mix, onFoldOther }: {
+  mix: Mix;
+  /**
+   * Other was just folded back. The card's view, and how much shorter
+   * it is about to get, so the Ledger can scroll it wholly into view
+   * while it shrinks rather than after.
+   */
+  onFoldOther?: (card: View, shrinkBy: number) => void;
+}) {
   const { width } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [otherOpen, setOtherOpen] = useState(false);
@@ -64,6 +85,32 @@ export default function SpendingMix({ mix }: { mix: Mix }) {
   const bodyH = useRef(new Animated.Value(0)).current;
   const measured = useRef(0);
   const wantOpen = useRef(false);
+  const panel = useRef<View>(null);
+  const folding = useRef(false);
+  // 0 = at rest, 1 = fully squeezed.
+  const squeeze = useRef(new Animated.Value(0)).current;
+  const armed = useRef(false);
+
+  function pressIn() {
+    if (open) return;
+    armed.current = false;
+    if (reduce) return;
+    Animated.timing(squeeze, {
+      toValue: 1, duration: HOLD_MS, easing: Easing.in(Easing.quad), useNativeDriver: true,
+    }).start();
+  }
+  function wentThrough() {
+    if (open) return;
+    armed.current = true;
+    feel.selection();
+  }
+  function pressOut() {
+    Animated.spring(squeeze, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 6 }).start();
+    if (armed.current) {
+      armed.current = false;
+      if (!open) toggle();
+    }
+  }
 
   function run(toOpen: boolean) {
     Animated.timing(progress, {
@@ -93,7 +140,14 @@ export default function SpendingMix({ mix }: { mix: Mix }) {
     const h = e.nativeEvent.layout.height;
     const first = measured.current === 0;
     if (Math.abs(h - measured.current) < 0.5) return;
+    const before = measured.current;
     measured.current = h;
+    // Folding Other: tell the Ledger now, with the height it will end
+    // at, so the scroll and the shrink happen together.
+    if (folding.current && !first && h < before) {
+      folding.current = false;
+      if (panel.current) onFoldOther?.(panel.current, before - h);
+    }
     if (first) {
       bodyH.setValue(h);
       if (wantOpen.current) run(true);
@@ -107,6 +161,7 @@ export default function SpendingMix({ mix }: { mix: Mix }) {
   const clipHeight = Animated.multiply(progress, bodyH);
   const fade = progress.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0.6, 1] });
   const turn = progress.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] });
+  const scale = squeeze.interpolate({ inputRange: [0, 1], outputRange: [1, 1 - SQUEEZE] });
 
   // The account's own hue, one color for every loan, slate for spending,
   // gray for Other — from the same function the web calls, so the two
@@ -121,10 +176,17 @@ export default function SpendingMix({ mix }: { mix: Mix }) {
   const shown = otherOpen ? slices.flatMap((sl) => sl.children ?? [sl]) : slices;
 
   return (
-    <View style={styles.panel}>
+    <Animated.View ref={panel} style={[styles.panel, { transform: [{ scale }] }]} testID="spending-mix">
       <Pressable
         style={styles.head}
         onPress={toggle}
+        onPressIn={pressIn}
+        onPressOut={pressOut}
+        // Only on the closed card: with a long press handler, iOS's
+        // Pressable drops the plain press after a hold, and an open
+        // card closes on any press, long or short, exactly as before.
+        onLongPress={open ? undefined : wentThrough}
+        delayLongPress={HOLD_MS}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         testID="spending-mix-head"
@@ -161,7 +223,7 @@ export default function SpendingMix({ mix }: { mix: Mix }) {
               })}
 
               {otherOpen && (
-                <Pressable onPress={() => setOtherOpen(false)} style={styles.fold}>
+                <Pressable onPress={() => { folding.current = true; setOtherOpen(false); }} style={styles.fold}>
                   <Text style={styles.foldText}>⌃ Fold back into Other</Text>
                 </Pressable>
               )}
@@ -170,7 +232,7 @@ export default function SpendingMix({ mix }: { mix: Mix }) {
         </View>
         </Animated.View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 

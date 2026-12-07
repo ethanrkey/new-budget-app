@@ -24,3 +24,21 @@ export function revealTarget(
   if (card.bottom - card.top > room) return Math.max(0, offset + card.top - view.top);
   return Math.max(0, offset + card.bottom - view.bottom);
 }
+
+/**
+ * The same target, or null when the card is ALREADY wholly visible and
+ * nothing should move. iOS's Planned spending card, folding Other
+ * (2026-12-06, the owner's report): folding left the page at "a random
+ * point in the Ledger", far below a card that had just got shorter. A
+ * fold that happened in plain view should not move the page at all,
+ * which is the difference from a tapped calendar day, whose rule always
+ * settles the page.
+ */
+export function revealIfHidden(
+  offset: number,
+  card: { top: number; bottom: number },
+  view: { top: number; bottom: number },
+): number | null {
+  if (card.top >= view.top && card.bottom <= view.bottom) return null;
+  return revealTarget(offset, card, view);
+}
