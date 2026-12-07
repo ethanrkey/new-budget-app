@@ -690,6 +690,14 @@ written here in the same sitting** — there is no other record of it.
 
 **App Store Connect / TestFlight**
 
+- **OTA UPDATE 37, 2026-12-06, on build 13's runtime
+  `78c21cd112c8724cfb309601209499bcef5c6f02`** (build 14's too). Update
+  group `651d9d35-d3b5-4af3-a16b-b86adfca1fa0`, iOS update `01a24e0b`,
+  commit `f2a59ec`. Published through `mobile/scripts/ota.mjs`, run from
+  `mobile/`, after CI passed on that commit. The Ledger's Planned
+  spending card opens and closes smoothly instead of popping. See "On
+  iOS it opens and closes, it does not pop" under the Ledger.
+
 - **OTA UPDATE 36, 2026-11-23, on build 13's runtime
   `78c21cd112c8724cfb309601209499bcef5c6f02`** (build 14's too). Update
   group `920c076a-159a-4e61-82a8-e4245e744c5b`, iOS update `01a20985`,
