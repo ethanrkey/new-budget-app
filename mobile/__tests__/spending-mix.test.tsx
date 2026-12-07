@@ -132,21 +132,26 @@ test("with Reduce Motion on, it opens at once", async () => {
 const head = () => screen.getByTestId("spending-mix-head");
 const isOpen = () => head().props.accessibilityState.expanded;
 
-test("holding the closed card ticks once when it goes through, and opens on release", async () => {
+test("holding the closed card opens it the moment it goes through, still held, with one tick", async () => {
   const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
   await render(<SpendingMix mix={mix} />);
   await act(async () => { fireEvent(head(), "pressIn"); });
   await settle(200);
   expect(tick).not.toHaveBeenCalled();
+  expect(isOpen()).toBe(false);
   await act(async () => { fireEvent(head(), "longPress"); });
   expect(tick).toHaveBeenCalledTimes(1);
-  // Not yet: it opens on release, not when it goes through.
-  expect(isOpen()).toBe(false);
-  await act(async () => { fireEvent(head(), "pressOut"); });
+  // Open at the tick, with the finger still down (OTA 38 waited for release).
   expect(isOpen()).toBe(true);
   await layout();
   await settle(500);
   expect(heightOf()).toBeCloseTo(BODY_H, 0);
+  // Letting go afterwards changes nothing.
+  await act(async () => { fireEvent(head(), "pressOut"); });
+  await settle(300);
+  expect(isOpen()).toBe(true);
+  expect(heightOf()).toBeCloseTo(BODY_H, 0);
+  expect(tick).toHaveBeenCalledTimes(1);
 });
 
 test("the real gesture: a long press through Pressable opens it, once", async () => {
@@ -185,7 +190,6 @@ test("an open card has no hold: it closes on a long press exactly as on a tap", 
   await user.press(head());
   await layout();
   await settle(500);
-  expect(head().props.onLongPress).toBeUndefined();
   await user.longPress(head(), { duration: 600 });
   expect(isOpen()).toBe(false);
   expect(tick).not.toHaveBeenCalled();
@@ -212,4 +216,63 @@ test("folding Other tells the Ledger how much the card is about to shrink", asyn
   expect(onFoldOther.mock.calls[0][1]).toBe(120);
   // The card itself, so the Ledger can measure where it is.
   expect(onFoldOther.mock.calls[0][0]).toBeTruthy();
+});
+
+// THROUGH PRESSABILITY ITSELF. RNTL's userEvent.longPress calls the
+// handlers directly, so it cannot see the one thing that matters here:
+// Pressable decides AT RELEASE whether the release was a tap, by whether
+// a long-press handler is still attached. These send the raw responder
+// events Pressable handles, with its real long-press timer, so a release
+// that closes the card the hold just opened fails here.
+function touch(t: number) {
+  return {
+    persist() {},
+    currentTarget: { measure() {} },
+    nativeEvent: { timestamp: t, locationX: 10, locationY: 10, pageX: 30, pageY: 30, touches: [], changedTouches: [], identifier: 1, target: 1 },
+    touchHistory: { touchBank: [], numberActiveTouches: 1, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: t },
+  };
+}
+async function hold(ms: number) {
+  await act(async () => { fireEvent(head(), "responderGrant", touch(0)); });
+  await settle(ms);
+  await act(async () => { fireEvent(head(), "responderRelease", touch(ms)); });
+  await settle(50);
+}
+
+test("a real hold opens the card at the tick and the release leaves it open", async () => {
+  const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
+  await render(<SpendingMix mix={mix} />);
+  await act(async () => { fireEvent(head(), "responderGrant", touch(0)); });
+  await settle(300);
+  expect(isOpen()).toBe(false);
+  expect(tick).not.toHaveBeenCalled();
+  await settle(200);
+  // Past the hold, finger still down: open already, ticked once.
+  expect(isOpen()).toBe(true);
+  expect(tick).toHaveBeenCalledTimes(1);
+  await settle(300);
+  await act(async () => { fireEvent(head(), "responderRelease", touch(800)); });
+  await settle(50);
+  expect(isOpen()).toBe(true);
+  expect(tick).toHaveBeenCalledTimes(1);
+});
+
+test("a real short press on the closed card opens it, and on the open card closes it", async () => {
+  const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
+  await render(<SpendingMix mix={mix} />);
+  await hold(100);
+  expect(isOpen()).toBe(true);
+  await hold(100);
+  expect(isOpen()).toBe(false);
+  expect(tick).not.toHaveBeenCalled();
+});
+
+test("a real long press on the OPEN card closes it on release, as it always has", async () => {
+  const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
+  await render(<SpendingMix mix={mix} />);
+  await hold(100);
+  expect(isOpen()).toBe(true);
+  await hold(700);
+  expect(isOpen()).toBe(false);
+  expect(tick).not.toHaveBeenCalled();
 });

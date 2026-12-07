@@ -2783,8 +2783,11 @@ fifth tab never needs a migration.
   1. **Press and hold to open.** On the CLOSED card a press squeezes the
      card in as it is held, slowly at first (ease-in) so a touch that
      becomes a scroll barely moves it. At 400ms (`HOLD_MS`) it is at 3.5%
-     and "goes through": one `feel.selection()` tick, and releasing then
-     opens it, springing back out as it does. A quick tap still opens it
+     and "goes through": one `feel.selection()` tick, and **it opens right
+     then, with the finger still down**, springing back out to full size
+     as it does. Letting go afterwards does nothing more. (OTA 38 opened
+     on RELEASE; the owner didn't like that, and OTA 39 opens at the
+     tick.) A quick tap still opens it
      with no tick. A press the list cancels for a scroll springs back
      unopened. An open card has no long-press handler at all, so any
      press closes it exactly as before. The squeeze is a transform on the
@@ -2802,6 +2805,23 @@ fifth tab never needs a migration.
      visible. Both lists track their offset for it: the list view gained
      a ref and `onScroll`.
 
+  - **THE RELEASE TRAP (OTA 39).** Opening mid-hold made the card open,
+    and an open card has no long-press handler. Pressable decides AT
+    RELEASE whether a release was a tap, by whether `onLongPress` is
+    still attached (`Pressability.js`: `isPressCanceledByLongPress`).
+    With the handler gone, lifting the finger fired `onPress` and closed
+    the card the hold had just opened. `holding` keeps the handler on
+    from the tick until that finger lifts.
+    - RNTL's `userEvent.longPress` calls the handlers directly, so it
+      passed with the bug in place.
+    - Three tests now send the raw responder events with Pressable's
+      real long-press timer: a hold opens at the tick and stays open
+      through release, a short press opens and closes, and a long press
+      on an open card closes it on release. The first fails with the
+      trap put back.
+    - Two earlier assertions on `props.onLongPress` read the host view,
+      which never carries it, so they asserted nothing. They are
+      removed.
   - **Tests:** six more in `mobile/__tests__/spending-mix.test.tsx`:
     - a hold ticks once at go-through and opens on release, not before;
     - the real Pressable long press opens it once;

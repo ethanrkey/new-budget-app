@@ -55,8 +55,10 @@ function useReduceMotion() {
 // PRESS AND HOLD TO OPEN (2026-12-06, the owner's request). On the
 // CLOSED card a press squeezes the card in for as long as it is held,
 // slowly at first so a touch that becomes a scroll barely moves it. At
-// HOLD_MS it "goes through": one selection tick, and releasing then
-// opens it. A quick tap still opens it as before. An open card does not
+// HOLD_MS it "goes through": one selection tick, and it opens THEN,
+// under the finger, springing back out to full size as it does; letting
+// go afterwards does nothing more (the owner, after OTA 38, which opened
+// on release: "I don't like that"). A quick tap still opens it as before. An open card does not
 // squeeze, and closing is the plain tap it was. A press that turns into
 // a scroll is canceled by the list and the card springs back unopened.
 // The squeeze is a transform, so it runs on the native driver and never
@@ -89,27 +91,35 @@ export default function SpendingMix({ mix, onFoldOther }: {
   const folding = useRef(false);
   // 0 = at rest, 1 = fully squeezed.
   const squeeze = useRef(new Animated.Value(0)).current;
-  const armed = useRef(false);
+  // True from the moment a hold opens the card until that finger lifts.
+  // The card is open by then, and an open card has no long-press handler,
+  // but Pressable reads the handler AT RELEASE: with none attached, it
+  // treats the release as a tap, and the tap would close the card it had
+  // just opened. So the handler stays for the rest of that one gesture.
+  const [holding, setHolding] = useState(false);
+  const release = () =>
+    Animated.spring(squeeze, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 6 }).start();
 
   function pressIn() {
     if (open) return;
-    armed.current = false;
     if (reduce) return;
     Animated.timing(squeeze, {
       toValue: 1, duration: HOLD_MS, easing: Easing.in(Easing.quad), useNativeDriver: true,
     }).start();
   }
+  // After a long press Pressable drops the plain press on release (as
+  // long as the handler is still attached; see `holding`), so nothing
+  // toggles a second time when the finger lifts.
   function wentThrough() {
     if (open) return;
-    armed.current = true;
     feel.selection();
+    release();
+    setHolding(true);
+    toggle();
   }
   function pressOut() {
-    Animated.spring(squeeze, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 6 }).start();
-    if (armed.current) {
-      armed.current = false;
-      if (!open) toggle();
-    }
+    release();
+    if (holding) setHolding(false);
   }
 
   function run(toOpen: boolean) {
@@ -185,7 +195,7 @@ export default function SpendingMix({ mix, onFoldOther }: {
         // Only on the closed card: with a long press handler, iOS's
         // Pressable drops the plain press after a hold, and an open
         // card closes on any press, long or short, exactly as before.
-        onLongPress={open ? undefined : wentThrough}
+        onLongPress={open && !holding ? undefined : wentThrough}
         delayLongPress={HOLD_MS}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
