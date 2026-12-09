@@ -183,16 +183,30 @@ test("a press that is let go of without going through does not open it twice or 
   expect(tick).not.toHaveBeenCalled();
 });
 
-test("an open card has no hold: it closes on a long press exactly as on a tap", async () => {
+test("holding the OPEN card closes it at the tick, still held, and a tap still closes it", async () => {
   const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
   const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
   await render(<SpendingMix mix={mix} />);
   await user.press(head());
   await layout();
   await settle(500);
-  await user.longPress(head(), { duration: 600 });
+  await act(async () => { fireEvent(head(), "pressIn"); });
+  await settle(200);
+  expect(isOpen()).toBe(true);
+  await act(async () => { fireEvent(head(), "longPress"); });
+  expect(tick).toHaveBeenCalledTimes(1);
   expect(isOpen()).toBe(false);
-  expect(tick).not.toHaveBeenCalled();
+  await act(async () => { fireEvent(head(), "pressOut"); });
+  await settle(400);
+  expect(isOpen()).toBe(false);
+  expect(screen.queryByTestId("spending-mix-body", { includeHiddenElements: true })).toBeNull();
+  // A tap opens it and a tap closes it, neither ticking.
+  await user.press(head());
+  await layout();
+  await settle(500);
+  await user.press(head());
+  expect(isOpen()).toBe(false);
+  expect(tick).toHaveBeenCalledTimes(1);
 });
 
 test("folding Other tells the Ledger how much the card is about to shrink", async () => {
@@ -267,12 +281,76 @@ test("a real short press on the closed card opens it, and on the open card close
   expect(tick).not.toHaveBeenCalled();
 });
 
-test("a real long press on the OPEN card closes it on release, as it always has", async () => {
+test("a real hold on the OPEN card closes it at the tick and the release leaves it closed", async () => {
   const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
   await render(<SpendingMix mix={mix} />);
   await hold(100);
+  await layout();
+  await settle(500);
   expect(isOpen()).toBe(true);
-  await hold(700);
-  expect(isOpen()).toBe(false);
+  await act(async () => { fireEvent(head(), "responderGrant", touch(0)); });
+  await settle(300);
+  expect(isOpen()).toBe(true);
   expect(tick).not.toHaveBeenCalled();
+  await settle(200);
+  // Past the hold, finger still down: closed already, ticked once.
+  expect(isOpen()).toBe(false);
+  expect(tick).toHaveBeenCalledTimes(1);
+  await settle(300);
+  await act(async () => { fireEvent(head(), "responderRelease", touch(800)); });
+  await settle(50);
+  // The release is not a tap that would open it again.
+  expect(isOpen()).toBe(false);
+  expect(tick).toHaveBeenCalledTimes(1);
+});
+
+test("open, close, open, close by holding: each hold turns it once", async () => {
+  const tick = jest.spyOn(feel, "selection").mockImplementation(() => {});
+  await render(<SpendingMix mix={mix} />);
+  await hold(600);
+  expect(isOpen()).toBe(true);
+  await layout();
+  await settle(500);
+  await hold(600);
+  expect(isOpen()).toBe(false);
+  await settle(400);
+  await hold(600);
+  expect(isOpen()).toBe(true);
+  expect(tick).toHaveBeenCalledTimes(3);
+});
+
+// THE OTHER ROW (2026-12-09).
+const withOther = {
+  ...mix,
+  slices: [...mix.slices, { ...slice("other", "Other (14)", 50, 2), bucket: "other", children: [slice("gym", "Gym", 50, 2)] }],
+};
+
+test("Other's caret comes right after its label, before the amount", async () => {
+  await render(<SpendingMix mix={withOther} />);
+  await press();
+  await layout();
+  await settle(500);
+  const row = screen.getByTestId("spending-mix-other");
+  const line = row.children[0] as any; // rowWrap
+  const kids = (line.children[0] as any).children; // row: swatch, label, caret, spacer, amount, pct
+  const label = kids.findIndex((k: any) => typeof k !== "string" && k.props?.children?.[0] === "Other (14)");
+  const caret = kids.findIndex((k: any) => k.props?.testID === "spending-mix-other-caret");
+  expect(label).toBeGreaterThan(-1);
+  expect(caret).toBe(label + 1);
+});
+
+test("the whole Other row opens it, and the fold row folds it", async () => {
+  await render(<SpendingMix mix={withOther} />);
+  await press();
+  await layout();
+  await settle(500);
+  // Tapping the row itself (not its label or caret), the way a tap on the bar lands.
+  const row = screen.getByTestId("spending-mix-other");
+  expect(row.props.accessibilityState).toEqual({ expanded: false });
+  await act(async () => { fireEvent.press(row); });
+  expect(screen.getByText("Gym")).toBeTruthy();
+  expect(screen.queryByTestId("spending-mix-other")).toBeNull();
+  await act(async () => { fireEvent.press(screen.getByTestId("spending-mix-fold")); });
+  expect(screen.getByTestId("spending-mix-other")).toBeTruthy();
+  expect(screen.queryByText("Gym")).toBeNull();
 });

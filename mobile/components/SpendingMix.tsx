@@ -3,6 +3,7 @@ import {
   AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions,
   type LayoutChangeEvent,
 } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { HBar } from "../lib/charts";
 import * as feel from "../lib/haptics";
 import { T, money } from "../lib/theme";
@@ -52,17 +53,22 @@ function useReduceMotion() {
   return reduce;
 }
 
-// PRESS AND HOLD TO OPEN (2026-12-06, the owner's request). On the
-// CLOSED card a press squeezes the card in for as long as it is held,
+// PRESS AND HOLD (2026-12-06, the owner's request; closing too since
+// 2026-12-09). A press squeezes the card in for as long as it is held,
 // slowly at first so a touch that becomes a scroll barely moves it. At
-// HOLD_MS it "goes through": one selection tick, and it opens THEN,
-// under the finger, springing back out to full size as it does; letting
-// go afterwards does nothing more (the owner, after OTA 38, which opened
-// on release: "I don't like that"). A quick tap still opens it as before. An open card does not
-// squeeze, and closing is the plain tap it was. A press that turns into
-// a scroll is canceled by the list and the card springs back unopened.
+// HOLD_MS it "goes through": one selection tick, and the card opens, or
+// closes, THEN, under the finger, springing back out to full size as it
+// does. Letting go afterwards does nothing more (the owner, after OTA
+// 38, which opened on release: "I don't like that"). A quick tap still
+// opens and closes it as before. A press that turns into a scroll is
+// canceled by the list and the card springs back as it was.
 // The squeeze is a transform, so it runs on the native driver and never
 // touches the height animation, which lives on a different view.
+//
+// The long-press handler is ALWAYS attached. Pressable decides at
+// release whether the release was a tap, by whether a long-press handler
+// is attached and the long press fired; with one always there, the
+// release after a hold is never also a tap, so it cannot undo the hold.
 const HOLD_MS = 400;
 const SQUEEZE = 0.035;
 
@@ -91,35 +97,19 @@ export default function SpendingMix({ mix, onFoldOther }: {
   const folding = useRef(false);
   // 0 = at rest, 1 = fully squeezed.
   const squeeze = useRef(new Animated.Value(0)).current;
-  // True from the moment a hold opens the card until that finger lifts.
-  // The card is open by then, and an open card has no long-press handler,
-  // but Pressable reads the handler AT RELEASE: with none attached, it
-  // treats the release as a tap, and the tap would close the card it had
-  // just opened. So the handler stays for the rest of that one gesture.
-  const [holding, setHolding] = useState(false);
   const release = () =>
     Animated.spring(squeeze, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 6 }).start();
 
   function pressIn() {
-    if (open) return;
     if (reduce) return;
     Animated.timing(squeeze, {
       toValue: 1, duration: HOLD_MS, easing: Easing.in(Easing.quad), useNativeDriver: true,
     }).start();
   }
-  // After a long press Pressable drops the plain press on release (as
-  // long as the handler is still attached; see `holding`), so nothing
-  // toggles a second time when the finger lifts.
   function wentThrough() {
-    if (open) return;
     feel.selection();
     release();
-    setHolding(true);
     toggle();
-  }
-  function pressOut() {
-    release();
-    if (holding) setHolding(false);
   }
 
   function run(toOpen: boolean) {
@@ -191,11 +181,8 @@ export default function SpendingMix({ mix, onFoldOther }: {
         style={styles.head}
         onPress={toggle}
         onPressIn={pressIn}
-        onPressOut={pressOut}
-        // Only on the closed card: with a long press handler, iOS's
-        // Pressable drops the plain press after a hold, and an open
-        // card closes on any press, long or short, exactly as before.
-        onLongPress={open && !holding ? undefined : wentThrough}
+        onPressOut={release}
+        onLongPress={wentThrough}
         delayLongPress={HOLD_MS}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
@@ -203,7 +190,13 @@ export default function SpendingMix({ mix, onFoldOther }: {
       >
         <Text style={styles.headLabel}>Planned spending</Text>
         <Text style={styles.headTotal}>{money(mix.total)}</Text>
-        <Animated.Text style={[styles.chev, { transform: [{ rotate: turn }] }]}>⌄</Animated.Text>
+        {/* The collapsed caret sat low beside the words (the owner,
+            2026-12-09: "up a tad"). It was the "⌄" glyph, which a font
+            draws near the bottom of its line. Drawn, it centers on the
+            words, open or closed, since a turned chevron is the same shape. */}
+        <Animated.View style={{ transform: [{ rotate: turn }] }} testID="spending-mix-caret">
+          <Caret size={14} />
+        </Animated.View>
       </Pressable>
 
       {mounted && (
@@ -224,7 +217,17 @@ export default function SpendingMix({ mix, onFoldOther }: {
               {shown.map((sl) => {
                 if (sl.children) {
                   return (
-                    <Pressable key={sl.key} onPress={() => setOtherOpen(true)}>
+                    // The whole row, bar and all, and half the gap above
+                    // and below it, so no tap on it falls through.
+                    <Pressable
+                      key={sl.key}
+                      onPress={() => setOtherOpen(true)}
+                      hitSlop={{ top: 4, bottom: 4 }}
+                      style={({ pressed }) => pressed && styles.pressed}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: false }}
+                      testID="spending-mix-other"
+                    >
                       <Row s={sl} fill={fill(sl)} chevron bar={barWidth} total={mix.total} />
                     </Pressable>
                   );
@@ -233,7 +236,14 @@ export default function SpendingMix({ mix, onFoldOther }: {
               })}
 
               {otherOpen && (
-                <Pressable onPress={() => { folding.current = true; setOtherOpen(false); }} style={styles.fold}>
+                <Pressable
+                  onPress={() => { folding.current = true; setOtherOpen(false); }}
+                  hitSlop={{ top: 4, bottom: 4 }}
+                  style={({ pressed }) => [styles.fold, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: true }}
+                  testID="spending-mix-fold"
+                >
                   <Text style={styles.foldText}>⌃ Fold back into Other</Text>
                 </Pressable>
               )}
@@ -263,7 +273,11 @@ function Row({
           {s.label}
           {s.parentLabel ? <Text style={styles.parent}> · {s.parentLabel}</Text> : null}
         </Text>
-        {chevron && <Text style={styles.chevSmall}>⌄</Text>}
+        {/* Right after "Other (14)", not out by the amount (the owner,
+            2026-12-09: "badly placed"). Drawn, not a glyph, so it centers
+            on the words' line rather than wherever a font puts "⌄". */}
+        {chevron && <Caret size={12} testID="spending-mix-other-caret" />}
+        <View style={styles.spacer} />
         <Text style={styles.amount}>{money(s.amount)}</Text>
         <Text style={styles.pct}>{s.percent}%</Text>
       </View>
@@ -272,12 +286,21 @@ function Row({
   );
 }
 
+// The web's chevron, the same path: its stroke is centered in its box,
+// so centering the box centers the mark.
+function Caret({ size, testID }: { size: number; testID?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" testID={testID}>
+      <Path d="M6 9l6 6 6-6" stroke={T.faint} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </Svg>
+  );
+}
+
 const styles = StyleSheet.create({
   panel: { borderWidth: 1, borderColor: T.border, borderRadius: 14, marginHorizontal: 16, marginBottom: 10, overflow: "hidden" },
   head: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 10 },
   headLabel: { color: T.faint, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.6 },
   headTotal: { color: T.dim, fontSize: 12, flex: 1 },
-  chev: { color: T.faint, fontSize: 14 },
   // The body sits on top of a clip that grows; positioned absolutely so
   // it lays out at its natural height whatever the clip's is, which is
   // what gets measured.
@@ -288,9 +311,12 @@ const styles = StyleSheet.create({
   rowWrap: { gap: 3, paddingVertical: 3 },
   row: { flexDirection: "row", alignItems: "center", gap: 7 },
   swatch: { width: 9, height: 9, borderRadius: 2 },
-  label: { color: T.text, fontSize: 13, flex: 1 },
+  // Only as wide as its words, so the caret can follow them; the spacer
+  // after it is what pushes the amount right. Shrinks before it wraps.
+  label: { color: T.text, fontSize: 13, flexShrink: 1 },
+  spacer: { flex: 1 },
+  pressed: { opacity: 0.6 },
   parent: { color: T.faint },
-  chevSmall: { color: T.faint, fontSize: 11 },
   amount: { color: T.dim, fontSize: 12, fontVariant: ["tabular-nums"] },
   pct: { color: T.faint, fontSize: 11, width: 44, textAlign: "right", fontVariant: ["tabular-nums"] },
   fold: { paddingVertical: 7 },

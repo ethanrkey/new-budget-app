@@ -2798,7 +2798,8 @@ fifth tab never needs a migration.
      tick.) A quick tap still opens it
      with no tick. A press the list cancels for a scroll springs back
      unopened. An open card has no long-press handler at all, so any
-     press closes it exactly as before. The squeeze is a transform on the
+     press closes it exactly as before. (Superseded 2026-12-09: a hold
+     closes it too. See "Hold to close" below.) The squeeze is a transform on the
      native driver, on the panel, separate from the clip's JS-driven
      height. Reduce Motion skips the squeeze.
   2. **Folding Other scrolls back.** Folding shortened the card by Other's
@@ -2846,6 +2847,61 @@ fifth tab never needs a migration.
     screen), the page came back to 0 with the whole card in view. Folded
     in plain view, nothing moved. The haptic is not observable there,
     and none of this has been checked on a device.
+
+  **Six more, 2026-12-09 (the owner's request; OTA 40 for the phone,
+  deployed for the web).**
+  1. **iOS, hold to close.** The open card squeezes and ticks the same
+     way and CLOSES at the tick, finger still down; a tap still closes
+     it. `onLongPress` is now always attached, which also retires
+     `holding`: with a handler there on every press, a release after a
+     long press is never also a tap, open or closed.
+  2. **iOS, the header caret.** It was the "⌄" glyph, which the font
+     draws near the bottom of its line, so it sat low beside the words.
+     It is now a drawn chevron (`Caret`, react-native-svg, the web's
+     path `M6 9l6 6 6-6`), centered on the words open or closed. In the
+     harness its center now sits on the label's center (55.5 and 55.5);
+     the glyph's was about 3pt below.
+  3. **iOS, the Other row.** The label was `flex: 1`, which pushed the
+     caret out to the amount. The label now shrinks to its words, the
+     caret (drawn, 12pt) follows it, and a spacer pushes the amount
+     right. The whole row, bar included, was already inside the
+     Pressable; it now also takes half the 8pt gap above and below
+     (`hitSlop`), dims while pressed, and is a VoiceOver button with
+     `expanded: false`. The "Fold back into Other" row does the same.
+     OPEN STILL REPLACES THE OTHER ROW (the double-counting rule above),
+     so folding is that row, not the Other row itself.
+  4. **Web, folding Other scrolls back,** as iOS has since OTA 38:
+     `SpendingMix.jsx` counts folds and, after the folded card has laid
+     out, runs `revealIfHidden` against the window (16px clear of the
+     bottom, as the calendar) and scrolls smoothly. A fold in plain view
+     does not move the page.
+  5. **Web, the Other row's hover.** The row stops at `max-w-3xl`; the
+     button around it was `w-full`, so on a wide window its hover ran to
+     the card's edge. The button is now `w-[calc(100%+0.5rem)]
+     max-w-[calc(48rem+0.5rem)]` (the half rem is its `-mx-1 px-1`
+     overhang), so the highlight ends where the bar and amount end, and
+     the row inside is as wide as its siblings'.
+  6. **Web, the whole bar toggles.** The header button was as wide as
+     its words and caret. It is now the whole bar (`w-full`, the padding
+     moved into it), so a click anywhere on it opens and closes the card.
+
+  - **Tests:** `spending-mix.test.tsx` has 18 (was 15). The open-card
+    tests now hold to close: through the handlers (closed at the tick,
+    pressOut changes nothing, taps still toggle with no tick) and through
+    Pressability's raw responder events (closed at 500ms with the finger
+    down, still closed after release, one tick). New: three holds in a
+    row toggle three times; Other's caret is the label's next sibling;
+    a press on the Other row itself opens it and the fold row folds it.
+  - **Checked by rendering.** iOS, in the react-native-web harness: the
+    carets as above; a click on Other's bar far from its label opened
+    it; a click at the far end of the fold row folded it; held on the
+    open card, the body was gone at about 690ms with the button still
+    down (released at 810ms), and it stayed closed. Web, at 1400px wide:
+    the header button is the card's full 1350px; a click 30px from its
+    right edge opened it and one in its middle closed it; the Other
+    button spans 33..809 against bars at 37..805 (it used to span the
+    card); folded with the card's top 206px above the window, the page
+    came back to show all of it. Not checked on a device.
 
   **The fixed buckets always break out by item; tracker categories never
   do.** These are not two kinds of the same thing. A tracker category is a
