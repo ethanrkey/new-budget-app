@@ -26,6 +26,30 @@ const FEATURES = [
   },
 ];
 
+// THE APP STORE (2026-12-21, the owner's request). Apple's own badge,
+// unmodified: the black "Download on the App Store" artwork from Apple's
+// marketing toolbox (toolbox.marketingtools.apple.com, the source the App
+// Store marketing guidelines link to), saved as public/app-store-badge.svg.
+// The guidelines' rules it follows: at least 40px tall on screen (it is
+// 48, the button's own height); clear space of a quarter of its height
+// (12px; the gap is 16); never redrawn, recolored, angled, or animated;
+// and Apple's credit line wherever legal information is given, so the
+// footer carries it beside Privacy. The black badge has its own gray
+// outline, so it reads on the dark page too.
+const APP_STORE = "https://apps.apple.com/app/key-budget/id6822133130";
+const BADGE_H = 48;
+const BADGE_W = Math.round((119.66407 / 40) * BADGE_H);
+
+function AppStoreBadge() {
+  return (
+    <a href={APP_STORE} className="inline-block shrink-0">
+      <img src="/app-store-badge.svg" alt="Download on the App Store" width={BADGE_W} height={BADGE_H} className="block" />
+    </a>
+  );
+}
+
+const TRY = "inline-block rounded-xl bg-[#8e670b] dark:bg-[#eebb4d] px-6 py-3 text-base font-semibold text-white dark:text-gray-900";
+
 export default function Landing() {
   useEffect(() => {
     applyTheme();
@@ -50,12 +74,11 @@ export default function Landing() {
             Describe your money as rules — a paycheck every two weeks, rent on the 2nd — and watch the
             balance day by day. Then log what actually happened and see how the two compare.
           </p>
-          <a
-            href="/app"
-            className="inline-block mt-8 rounded-xl bg-[#8e670b] dark:bg-[#eebb4d] px-6 py-3 text-base font-semibold text-white dark:text-gray-900"
-          >
-            Try Key Budget
-          </a>
+          {/* Side by side, the same 48px tall; stacked on a narrow screen. */}
+          <div className="mt-8 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            <a href="/app" className={TRY}>Try Key Budget</a>
+            <AppStoreBadge />
+          </div>
           <p className="mt-3 text-sm text-gray-500">
             Free. No bank connection required.
           </p>
@@ -82,12 +105,10 @@ export default function Landing() {
 
         <section className="py-16 text-center">
           <h2 className="text-2xl font-semibold tracking-tight">Plan your future while viewing the present</h2>
-          <a
-            href="/app"
-            className="inline-block mt-6 rounded-xl bg-[#8e670b] dark:bg-[#eebb4d] px-6 py-3 text-base font-semibold text-white dark:text-gray-900"
-          >
-            Try Key Budget
-          </a>
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <a href="/app" className={TRY}>Try Key Budget</a>
+            <AppStoreBadge />
+          </div>
         </section>
       </main>
 
@@ -95,8 +116,14 @@ export default function Landing() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-7 flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-500">
           <span>Key Budget</span>
           <a href="/privacy" className="underline underline-offset-2">Privacy</a>
+          <a href={APP_STORE} className="underline underline-offset-2">App Store</a>
           <a href="mailto:support@keybudget.app" className="underline underline-offset-2">support@keybudget.app</a>
         </div>
+        {/* Apple's credit line, in the guidelines' international form. */}
+        <p className="max-w-5xl mx-auto px-4 sm:px-6 pb-7 -mt-3 text-xs text-gray-400 dark:text-gray-500">
+          Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries.
+          App Store is a service mark of Apple Inc., registered in the U.S. and other countries.
+        </p>
       </footer>
     </div>
   );

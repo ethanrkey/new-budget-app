@@ -690,6 +690,33 @@ written here in the same sitting** — there is no other record of it.
 
 **App Store Connect / TestFlight**
 
+- **THE LANDING PAGE LINKS TO THE APP STORE, 2026-12-21 (web only,
+  `Landing.jsx`).** The app's page is
+  `https://apps.apple.com/app/key-budget/id6822133130`.
+  - Apple's black "Download on the App Store" badge sits beside both
+    "Try Key Budget" buttons (hero and the bottom call to action), the
+    same 48px tall, 16px apart, stacked below `sm`. The footer has an
+    "App Store" text link after Privacy.
+  - The badge is Apple's file, unmodified: `public/app-store-badge.svg`,
+    from `toolbox.marketingtools.apple.com` (the source Apple's marketing
+    guidelines link to; the older `tools.applemarketingtools.com` no
+    longer resolves). Its guideline rules: 40px minimum on screen,
+    clear space of a quarter of its height, never altered, and Apple's
+    credit line wherever legal information is given, so the footer
+    carries the international form of it under the links.
+  - `tests/landing-app-store.test.mjs` (14 checks, in `npm test`) pins
+    the link, both badges beside their buttons, the footer link, the
+    credit line, the 40px floor, and the badge's sha256, so a
+    hand-edited badge fails CI.
+  - Checked in Chrome at 1280 and 375, light and dark: badge 144x48
+    beside a 163x48 button, both loaded and linked; stacked at 375.
+  - **Found on the way: a test that expired.** `mobile/__tests__/
+    chrome.test.tsx`'s "a balance that would hide rows" fixture had its
+    surviving row dated 2026-12-20, so from 2026-12-21 it was in the past,
+    was listed, and the suite failed on unchanged code (it would have
+    failed CI on any push). Its dates are now relative to today
+    (`fromToday`), the row 30 days ahead and the horizons a year out.
+
 - **OTA UPDATE 40, 2026-12-09, on build 13's runtime
   `78c21cd112c8724cfb309601209499bcef5c6f02`** (build 14's too). Update
   group `d6b32554-9de8-4925-b671-e659bcb7745f`, iOS update `01a2594f`,
