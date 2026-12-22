@@ -690,6 +690,14 @@ written here in the same sitting** — there is no other record of it.
 
 **App Store Connect / TestFlight**
 
+- **OTA UPDATE 41, 2026-12-22, on build 13's runtime
+  `78c21cd112c8724cfb309601209499bcef5c6f02`** (build 14's too). Update
+  group `f8267fe9-0245-476b-97ab-8c50ed8328eb`, iOS update `01a29f4c`,
+  commit `5434735`. Published through `mobile/scripts/ota.mjs`, run from
+  `mobile/`, after CI passed on that commit. Setup steps load with the
+  keyboard down; it opens when a field is tapped. See "A SETUP STEP
+  ARRIVES WITH THE KEYBOARD DOWN" in the decision log.
+
 - **THE LANDING PAGE LINKS TO THE APP STORE, 2026-12-21 (web only,
   `Landing.jsx`).** The app's page is
   `https://apps.apple.com/app/key-budget/id6822133130`.
