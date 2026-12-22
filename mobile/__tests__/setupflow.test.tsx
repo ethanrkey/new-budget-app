@@ -1,5 +1,5 @@
 import { act, render, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { ScrollView } from "react-native";
+import { Keyboard, ScrollView } from "react-native";
 import { dayPickerProps, pickerProps } from "./setup";
 import { fmtDate } from "../../src/shared/dates.ts";
 import Setup from "../components/Setup";
@@ -233,6 +233,37 @@ test("every step starts at its own top — Continue, Skip and Back", async () =>
     expect(scrollTo).not.toHaveBeenCalled();
   } finally {
     scrollTo.mockRestore();
+  }
+});
+
+test("no step opens the keyboard by itself, and each new step puts it away", async () => {
+  // The owner, 2026-12-22: show the whole step with the keyboard
+  // closed so it can be read first; the keyboard opens on a tap. Every
+  // step is walked, and no text field on any of them asks for focus.
+  const dismiss = jest.spyOn(Keyboard, "dismiss");
+  const noAutoFocus = (where: string) => {
+    const fields = screen.root!.queryAll((n) => n.type === "TextInput");
+    for (const f of fields) expect([where, f.props.accessibilityLabel, f.props.autoFocus]).toEqual([where, f.props.accessibilityLabel, undefined]);
+    return fields.length;
+  };
+  try {
+    await mount();
+    expect(noAutoFocus("balance")).toBeGreaterThan(0);
+    const before = dismiss.mock.calls.length;
+    await passBalance("4000");
+    // Moving to a new step closes the keyboard.
+    expect(dismiss.mock.calls.length).toBeGreaterThan(before);
+    let seen = 0;
+    for (const where of ["paycheck", "rent", "bills", "groceries"]) {
+      seen += noAutoFocus(where);
+      const n = dismiss.mock.calls.length;
+      await press("Skip");
+      expect(dismiss.mock.calls.length).toBeGreaterThan(n);
+    }
+    seen += noAutoFocus("accounts");
+    expect(seen).toBeGreaterThan(5);
+  } finally {
+    dismiss.mockRestore();
   }
 });
 

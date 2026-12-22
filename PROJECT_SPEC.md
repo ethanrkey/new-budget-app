@@ -7923,6 +7923,23 @@ the web does not need because its wizard is always one click away.
 
 ## 11. Decision log (why things are the way they are)
 
+- **A SETUP STEP ARRIVES WITH THE KEYBOARD DOWN** (2026-12-22, the
+  owner's request; iOS only, OTA 41, the web unchanged). The balance,
+  paycheck, rent and groceries steps focused their amount field as they
+  loaded (`autoFocus`), so the number pad came up over a question that
+  had not been read. Now no field in `mobile/components/Setup.tsx`
+  takes focus by itself (the `autoFocus` prop is gone from `Field` and
+  `Money`), and the step-change effect that resets the scroll also
+  calls `Keyboard.dismiss()`, on every step index and on reaching the
+  Done screen, so a keyboard still up from the step before is put away
+  rather than left to the unmounting field. The keyboard comes up only
+  when a field is tapped; tapping one still scrolls it clear of the
+  keyboard as before. Test: `setupflow.test.tsx`, "no step opens the
+  keyboard by itself", walks every step, finds no text field with
+  `autoFocus`, and sees the keyboard dismissed on each Continue and
+  Skip. It fails with `autoFocus` put back on `Money`, and with the
+  dismiss taken out. Not checked on a device.
+
 - **A STEP STARTS AT ITS OWN TOP** (2026-10-19). Setup resets its
   scroll to 0 whenever the step changes — Continue, Skip and Back
   alike (`useEffect` on the step index in `mobile/components/Setup.tsx`,

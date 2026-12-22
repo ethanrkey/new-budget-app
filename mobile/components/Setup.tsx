@@ -112,10 +112,20 @@ export default function Setup({
   // because `reveal` reads that ref to decide how far to scroll a
   // focused field, and a stale offset there sends the first tapped
   // field on the new step to the wrong place.
+  //
+  // AND IT ARRIVES WITH THE KEYBOARD DOWN (2026-12-22, the owner's
+  // request). The balance, paycheck, rent and groceries steps used to
+  // focus their amount field as they loaded, so the keyboard came up
+  // over a question nobody had read yet. Now no field takes focus by
+  // itself (no `autoFocus` anywhere in this file), a step is read
+  // first, and the keyboard comes up when a field is tapped. A keyboard
+  // still up from typing on the step before is put away here too,
+  // rather than trusting the unmounting field to take it with it.
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
     window.current.offset = 0;
-  }, [i]);
+    Keyboard.dismiss();
+  }, [i, done]);
 
   const reveal = useCallback((node: Measurable | null) => {
     if (!node?.measureLayout || !content.current) return;
@@ -200,7 +210,7 @@ export default function Setup({
                       a paycheck it is the difference between the app
                       describing their income and renaming it. */}
                   <Field label={COPY.labels.name} value={d.payName} onChange={(v) => set("payName", v)} />
-                  <Money label={COPY.labels.amount} value={d.payAmount} onChange={(v) => set("payAmount", v)} autoFocus />
+                  <Money label={COPY.labels.amount} value={d.payAmount} onChange={(v) => set("payAmount", v)} />
                   <Cadence label={COPY.labels.cadence} value={d.payCadence} onChange={(v) => set("payCadence", v)} />
 
                   {/* ASKED, NOT ASSUMED — see src/content/setup.ts.
@@ -223,7 +233,7 @@ export default function Setup({
 
               {step === "rent" && (
                 <Question title={COPY.rent.title} sub={COPY.rent.sub}>
-                  <Money label={COPY.labels.amount} value={d.rentAmount} onChange={(v) => set("rentAmount", v)} autoFocus />
+                  <Money label={COPY.labels.amount} value={d.rentAmount} onChange={(v) => set("rentAmount", v)} />
                   <Day label={COPY.rent.dayLabel} value={d.rentDay} onChange={(v) => set("rentDay", v)} />
                 </Question>
               )}
@@ -290,7 +300,7 @@ export default function Setup({
 
               {step === "groceries" && (
                 <Question title={COPY.groceries.title} sub={COPY.groceries.sub}>
-                  <Money label={COPY.labels.amount} value={d.groceryAmount} onChange={(v) => set("groceryAmount", v)} autoFocus />
+                  <Money label={COPY.labels.amount} value={d.groceryAmount} onChange={(v) => set("groceryAmount", v)} />
                   <Cadence label={COPY.labels.cadence} value={d.groceryCadence} onChange={(v) => set("groceryCadence", v)} />
                   {/* A DAY OF THE WEEK, not a date — see groceryRule.
                       Seven chips share one row, so they are short and
@@ -301,7 +311,7 @@ export default function Setup({
 
               {step === "balance" && (
                 <Question title={COPY.balance.title} sub={COPY.balance.sub}>
-                  <Money label={COPY.labels.currentBalance} value={d.balance} onChange={(v) => set("balance", v)} autoFocus />
+                  <Money label={COPY.labels.currentBalance} value={d.balance} onChange={(v) => set("balance", v)} />
                   {/* No Skip on this step, so the reason is on screen
                       rather than implied by a dead button. */}
                   {!canAdvance("balance", d) && <Text style={styles.why}>{COPY.balance.why}</Text>}
@@ -538,10 +548,10 @@ function Question({ title, sub, children }: { title: string; sub: string; childr
 }
 
 function Field({
-  label, value, onChange, placeholder, bad, accessibilityLabel, autoFocus,
+  label, value, onChange, placeholder, bad, accessibilityLabel,
 }: {
   label: string; value: string; onChange: (v: string) => void;
-  placeholder?: string; bad?: boolean; accessibilityLabel?: string; autoFocus?: boolean;
+  placeholder?: string; bad?: boolean; accessibilityLabel?: string;
 }) {
   const reveal = useReveal();
   const box = useRef<TextInput>(null);
@@ -557,7 +567,6 @@ function Field({
         placeholder={placeholder}
         placeholderTextColor={T.faint}
         accessibilityLabel={accessibilityLabel ?? label}
-        autoFocus={autoFocus}
       />
     </>
   );
@@ -643,7 +652,6 @@ function Money(p: Omit<Parameters<typeof Field>[0], "placeholder">) {
         placeholder="0.00"
         placeholderTextColor={T.faint}
         accessibilityLabel={p.accessibilityLabel ?? p.label}
-        autoFocus={p.autoFocus}
       />
     </>
   );
