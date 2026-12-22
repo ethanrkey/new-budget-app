@@ -468,16 +468,28 @@ test("...and writes the balance it was given", async () => {
 
 // ---- logging a balance that would hide rows --------------------------
 
-/** A state with one row before Oct 10 and one after. */
+/** A local YYYY-MM-DD `days` from today. */
+function fromToday(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * A state with one row in the past and one still ahead of today.
+ * THE ROW AHEAD IS DATED FROM TODAY (2026-12-21): it was "2026-12-20",
+ * and the day after that the "row that survives" was in the past, was
+ * listed, and this suite failed on unchanged code.
+ */
 function withRows() {
   const base = normalize({
-    settings: { ledgerHorizon: "2026-12-31", budgetHorizon: "2026-12-31" },
+    settings: { ledgerHorizon: fromToday(365), budgetHorizon: fromToday(365) },
     accounts: [{ id: "checking", name: "Checking", kind: "checking", balance: 1000, balanceAsOf: "2026-10-01", order: 0 }],
     trackerCategories: [],
     recurring: [],
     oneoffs: [
       { id: "o1", name: "Electric", amount: 120, category: "oneoff", date: "2026-10-03", order: 0 },
-      { id: "o2", name: "Gym", amount: 40, category: "oneoff", date: "2026-12-20", order: 1 },
+      { id: "o2", name: "Gym", amount: 40, category: "oneoff", date: fromToday(30), order: 1 },
     ],
   });
   return { ...base, settings: { ...base.settings, hasSeenOnboarding: true } };
@@ -526,8 +538,8 @@ test("...and canceling writes nothing at all", async () => {
 
 test("a log that hides nothing is not interrupted", async () => {
   // A warning shown when nothing would happen is noise, and noise is
-  // how a warning stops being read. Today's date is after every row
-  // here, so log AS OF the existing anchor date — nothing drops.
+  // how a warning stops being read. Logging AS OF the existing anchor
+  // date, which is before every row here, drops nothing.
   mockLoaded.state = withRows();
   await mount();
   await openLog();
